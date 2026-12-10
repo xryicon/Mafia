@@ -208,4 +208,7 @@ jobs:
           bash supabase/tests/shooting_range_races.sh
 
       - name: Active chop shops, shared bays and salvage rewards
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/chop_shops.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/chop_shops.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/public_chop_shop.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/woodcutting.sql

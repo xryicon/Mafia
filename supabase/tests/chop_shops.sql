@@ -4,15 +4,13 @@ do $$declare users uuid[]:=array[gen_random_uuid(),gen_random_uuid(),gen_random_
  foreach u in array users loop insert into auth.users(id) values(u);perform set_config('request.jwt.claim.sub',u::text,true);perform public.game_state();end loop;
  s:=game_private.current_season();select id into home from public.game_districts where slug='the-waterfront';perform set_config('game.reason','Chop integration test',true);update public.game_players set cash=100000 where id=any(users);
  perform set_config('request.jwt.claim.sub',users[1]::text,true);r:=public.chop_shop_state();select id into city from game_private.chop_shops where season_id=s and owner_id is null;
- -- Own a ready garage and open a two-bay business.
- select b.id,p.id into bid,pid from public.game_district_buildings b join public.game_district_plots p on p.id=b.plot_id where p.season_id=s and p.code='W25';
- -- Earlier integration fixtures can occupy W25. Vacate only this rolled-back test property, preserving the live transfer guards.
- update public.game_property_leases set released_at=clock_timestamp() where plot_id=pid and released_at is null;
- update public.game_property_stations set removed_at=clock_timestamp() where building_id=bid and removed_at is null;
- update public.game_district_plots set owner_type='player',owner_id=users[1],asking_price=null where id=pid;update public.game_district_buildings set owner_type='player',owner_id=users[1] where id=bid;
- req:=jsonb_build_object('season_id',s,'building_id',bid,'request_id',gen_random_uuid());
- set local role authenticated;first:=public.chop_shop_action('open',req);reset role;perform pg_temp.verify(not first?'error','Open failed '||first::text);perform pg_temp.verify(public.chop_shop_action('open',req)=first,'Open replay failed');
- select id into shop from game_private.chop_shops where building_id=bid;perform pg_temp.verify((select bays=2 from game_private.chop_shops where id=shop),'Wrong bay count');
+ -- Buy the shared city business; no test property or tenant is modified.
+ shop:=city;
+ req:=jsonb_build_object('season_id',s,'shop_id',shop,'price',5000,'request_id',gen_random_uuid());
+ set local role authenticated;first:=public.chop_shop_action('buy',req);reset role;
+ perform pg_temp.verify(not first?'error','Purchase failed '||first::text);
+ perform pg_temp.verify(public.chop_shop_action('buy',req)=first,'Purchase replay failed');
+ perform pg_temp.verify((select bays=2 from game_private.chop_shops where id=shop),'Wrong bay count');
  r:=public.chop_shop_action('fee',jsonb_build_object('season_id',s,'shop_id',shop,'fee',125,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','Fee save failed '||r::text);
  select cash into owner_cash from public.game_players where id=users[1];
  -- Three customers: two work, one queues, fees pay once.
@@ -51,19 +49,19 @@ do $$declare users uuid[]:=array[gen_random_uuid(),gen_random_uuid(),gen_random_
  end loop;
  perform pg_temp.verify((select quantity=4 from public.game_inventory where player_id=users[2] and good_id='salvaged-wheels'),'Wrong wheel reward');perform pg_temp.verify((select quantity=1 from public.game_inventory where player_id=users[2] and good_id='salvaged-engine'),'Duplicate engine');perform pg_temp.verify((select heat>15 from game_private.scav_district_heat where player_id=users[2] and district_id=home),'No heat');
  req:=jsonb_build_object('season_id',s,'job_id',j,'request_id',gen_random_uuid());first:=public.chop_shop_action('finish',req);perform pg_temp.verify(not first?'error','Finish failed '||first::text);perform pg_temp.verify(public.chop_shop_action('finish',req)=first,'Finish replay');perform pg_temp.verify((select status='stripped' from game_private.street_vehicles where id=(select vehicle_id from game_private.chop_jobs where id=j)),'Shell usable');
- -- Owner upgrades and the city offers independent bays.
- perform set_config('request.jwt.claim.sub',users[1]::text,true);for i in 1..2 loop r:=public.chop_shop_action('upgrade',jsonb_build_object('season_id',s,'shop_id',shop,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','Upgrade failed '||r::text);end loop;
+ -- Owner upgrades the shared public bays.
+ u:=users[1];perform set_config('request.jwt.claim.sub',users[1]::text,true);for i in 1..2 loop r:=public.chop_shop_action('upgrade',jsonb_build_object('season_id',s,'shop_id',shop,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','Upgrade failed '||r::text);end loop;
  r:=public.chop_shop_action('upgrade',jsonb_build_object('season_id',s,'shop_id',shop,'request_id',gen_random_uuid()));perform pg_temp.verify(r?'error','Exceeded six bays');
  insert into game_private.street_vehicles(season_id,player_id,district_id,model_id,name,sale_value,status,source_id) values(s,users[1],home,'coupe','City test',1500,'stored',gen_random_uuid()) returning id into v;
- r:=public.chop_shop_action('start',jsonb_build_object('season_id',s,'shop_id',city,'vehicle_id',v,'fee',350,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','City start failed '||r::text);perform pg_temp.verify((select status='active' from game_private.chop_jobs where vehicle_id=v),'City bay missing');
+ r:=public.chop_shop_action('start',jsonb_build_object('season_id',s,'shop_id',city,'vehicle_id',v,'fee',case when u=users[1] then 0 else 125 end,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','City start failed '||r::text);perform pg_temp.verify((select status='active' from game_private.chop_jobs where vehicle_id=v),'City bay missing');
 
  for i in 2..4 loop
   u:=users[i];perform set_config('request.jwt.claim.sub',u::text,true);select id into j from game_private.chop_jobs where player_id=u and status<>'done';
   if j is not null then r:=public.chop_shop_action('finish',jsonb_build_object('season_id',s,'job_id',j,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','Early finish failed');end if;
   insert into game_private.street_vehicles(season_id,player_id,district_id,model_id,name,sale_value,status,source_id) values(s,u,home,'coupe','City capacity test',1500,'stored',gen_random_uuid()) returning id into v;
-  r:=public.chop_shop_action('start',jsonb_build_object('season_id',s,'shop_id',city,'vehicle_id',v,'fee',350,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','City parallel job failed '||r::text);
+  r:=public.chop_shop_action('start',jsonb_build_object('season_id',s,'shop_id',city,'vehicle_id',v,'fee',case when u=users[1] then 0 else 125 end,'request_id',gen_random_uuid()));perform pg_temp.verify(not r?'error','City parallel job failed '||r::text);
  end loop;
- perform pg_temp.verify((select count(*)=4 from game_private.chop_jobs where shop_id=city and status='active'),'City incorrectly shares two bays');
+ perform pg_temp.verify((select count(*)=4 from game_private.chop_jobs where shop_id=city and status='active'),'Shared upgraded bays did not admit four cars');
  select id into j from game_private.chop_jobs where player_id=users[4] and status='active';
  update game_private.district_travel set district_id=(select id from public.game_districts where slug='old-town') where player_id=users[4];
  r:=public.chop_shop_action('select',jsonb_build_object('season_id',s,'job_id',j,'part','battery','request_id',gen_random_uuid()));perform pg_temp.verify(r?'error','Remote dismantling allowed');

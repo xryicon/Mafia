@@ -16,3 +16,22 @@ test('interrupted entry response retries safely and restores the same car',async
  await page.route('**/rest/v1/rpc/chop_shop_action',async route=>{await route.fetch();await route.abort();await page.unroute('**/rest/v1/rpc/chop_shop_action');});
  page.on('dialog',d=>d.accept());await page.goto('/chop-shop');await page.getByRole('button',{name:'Commit car · $350'}).click();await expect(page.getByRole('button',{name:'Retry action safely'})).toBeVisible();await page.getByRole('button',{name:'Retry action safely'}).click();await expect(page.locator('.chop-workspace-title')).toContainText('Stolen coupe');await expect(page.locator('.chop-footer')).toContainText('Fee paid $350');
 });
+
+
+test('public business can be bought, managed and upgraded while retaining public access',async({page})=>{
+ page.on('dialog',d=>d.accept());await page.goto('/chop-shop');
+ await expect(page.getByText('Operator: City of Blackwater')).toBeVisible();
+ await expect(page.getByText('0/2 bays occupied · 0 queued')).toBeVisible();
+ await page.getByRole('button',{name:'Buy public chop shop · $5,000'}).click();
+ await expect(page.getByRole('heading',{name:'Your public business · 2 bays'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Commit car · $0',exact:true})).toBeEnabled();
+ await page.getByRole('spinbutton',{name:'Blackwater Public Chop Shop entry fee'}).fill('125');
+ await page.getByRole('button',{name:'Save fee',exact:true}).click();
+ await page.getByRole('button',{name:'Add 2 bays · $4,000'}).click();
+ await expect(page.getByRole('heading',{name:'Your public business · 4 bays'})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Your public business · 4 bays'})).toBeVisible();
+ await expect(page.getByRole('spinbutton',{name:'Blackwater Public Chop Shop entry fee'})).toHaveValue('125');
+ await expect(page.getByText('Open to everyone · Owner may be offline')).toBeVisible();
+ await expect(page.getByRole('button',{name:/Buy public chop shop/})).toHaveCount(0);
+});
