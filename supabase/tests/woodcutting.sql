@@ -1,0 +1,35 @@
+begin;
+create function pg_temp.check_wood(ok boolean,msg text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception '%',msg;end if;end$$;
+do $$declare u uuid:=gen_random_uuid();other_u uuid:=gen_random_uuid();s uuid;d uuid;r jsonb;p jsonb;tok uuid;cash0 bigint;begin
+ insert into auth.users(id) values(u),(other_u);perform set_config('request.jwt.claim.sub',u::text,true);perform public.game_state();s:=game_private.current_season();perform public.woodcutting_state();
+ perform set_config('game.reason','Woodcutting regression tests',true);update public.game_players set cash=10000 where id=u;
+ r:=public.woodcutting_action(jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'action','axe','price',100));perform pg_temp.check_wood(r?'error','Remote purchase accepted');
+ select id into d from public.game_districts where slug='mines-and-quarries';update game_private.district_travel set district_id=d where season_id=s and player_id=u;
+ select token into tok from game_private.wood_progress where season_id=s and player_id=u and tree_id='pine';
+ r:=public.woodcutting_action(jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'action','swing','tree_id','pine','token',tok));perform pg_temp.check_wood(r?'error','Axe-less swing accepted');
+ p:=jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'action','axe','price',100);r:=public.woodcutting_action(p);perform pg_temp.check_wood(not r?'error','Axe purchase failed: '||r::text);select cash into cash0 from public.game_players where id=u;perform public.woodcutting_action(p);perform pg_temp.check_wood((select cash=cash0 from public.game_players where id=u),'Replay charged twice');
+ r:=public.woodcutting_action(p||jsonb_build_object('request_id',gen_random_uuid(),'price',500));perform pg_temp.check_wood(r?'error','Upgrade level bypassed');
+ r:=public.woodcutting_action(jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'action','swing','tree_id','ash','token',tok));perform pg_temp.check_wood(r?'error','Tree level bypassed');
+ update game_private.wood_progress set damage=5,swing_at=clock_timestamp()-interval '2 seconds' where season_id=s and player_id=u and tree_id='pine';
+ -- Failed capacity check must leave both progression and tree untouched.
+ update public.game_settings set value=1000 where key='inventory_weight_limit_grams';
+ p:=jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'action','swing','tree_id','pine','token',tok);r:=public.woodcutting_action(p);perform pg_temp.check_wood(r?'error','Capacity bypassed');perform pg_temp.check_wood(not exists(select 1 from game_private.skill_xp_ledger where player_id=u and skill_id='woodcutting'),'Full inventory awarded XP');perform pg_temp.check_wood((select damage=5 and token=tok from game_private.wood_progress where player_id=u and tree_id='pine'),'Full inventory consumed tree');
+ update public.game_settings set value=1000000000 where key='inventory_weight_limit_grams';
+ r:=public.woodcutting_action(p);perform pg_temp.check_wood(not r?'error','Felling failed: '||r::text);perform public.woodcutting_action(p);
+ perform pg_temp.check_wood((select sum(delta)=20 from game_private.skill_xp_ledger where player_id=u and skill_id='woodcutting'),'XP duplicated or missing');perform pg_temp.check_wood((select quantity=2 from public.game_inventory where player_id=u and good_id='pine-log'),'Logs duplicated or missing');
+ select token into tok from game_private.wood_progress where player_id=u and tree_id='pine';p:=p||jsonb_build_object('request_id',gen_random_uuid(),'token',tok);r:=public.woodcutting_action(p);perform pg_temp.check_wood(r?'error','Regrow bypassed');
+ update game_private.wood_progress set regrows_at=clock_timestamp()-interval '1 second',swing_at=clock_timestamp() where player_id=u and tree_id='pine';r:=public.woodcutting_action(p);perform pg_temp.check_wood(r?'error','Rapid swing bypassed');
+ update game_private.wood_progress set swing_at=clock_timestamp()-interval '1.2 seconds' where player_id=u and tree_id='pine';r:=public.woodcutting_action(p);perform pg_temp.check_wood(not r?'error','Regrown tree failed');perform pg_temp.check_wood((select damage=2 from game_private.wood_progress where player_id=u and tree_id='pine'),'Timing bonus missing');
+ r:=public.woodcutting_action(p||jsonb_build_object('request_id',gen_random_uuid()));perform pg_temp.check_wood(r?'error','Stale token accepted');
+ perform set_config('request.jwt.claim.sub',other_u::text,true);perform public.game_state();perform public.woodcutting_state();update game_private.district_travel set district_id=d where season_id=s and player_id=other_u;insert into game_private.wood_tools values(s,other_u,1);
+ r:=public.woodcutting_action(p||jsonb_build_object('request_id',gen_random_uuid()));perform pg_temp.check_wood(r?'error','Other player used token');
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ select token into tok from game_private.wood_progress where player_id=u and tree_id='pine';
+ p:=p||jsonb_build_object('request_id',gen_random_uuid(),'token',tok);
+ update game_private.district_travel set destination_id=(select id from public.game_districts where slug='the-waterfront'),arrives_at=clock_timestamp()+interval '60 seconds' where player_id=u and season_id=s;
+ r:=public.woodcutting_action(p);perform pg_temp.check_wood(r?'error','Travel restriction bypassed');
+ update game_private.district_travel set destination_id=null,arrives_at=null where player_id=u and season_id=s;
+ perform game_private.imprison(u,5,'Woodcutting custody test');r:=public.woodcutting_action(p);perform pg_temp.check_wood(r?'error','Custody restriction bypassed');
+ perform pg_temp.check_wood(not has_function_privilege('anon','public.woodcutting_action(jsonb)','EXECUTE'),'Anonymous action access');
+end$$;
+rollback;

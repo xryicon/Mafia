@@ -31,6 +31,7 @@ const commodityArt:Record<string,string>={
 
 // These images accompany the database commodity name, so they are decorative.
 export function CommodityArtwork({goodId,size=56}:{goodId:string;size?:number}){
+ if(['pine-log','oak-log','ash-log'].includes(goodId))return <span className="commodity-art" style={{width:size,height:size}} aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M22 30L72 12L90 63L40 84Z" fill="#775439" stroke="#b59b64" strokeWidth="3"/><ellipse cx="31" cy="57" rx="19" ry="28" fill="#c6a579" stroke="#75583c" strokeWidth="3"/><ellipse cx="31" cy="57" rx="11" ry="19" fill="none" stroke="#866344" strokeWidth="2"/><path d="M50 30L70 23M57 47L79 39M60 62L82 54" stroke="#513c2b" strokeWidth="3"/></svg></span>;
  const salvage:Record<string,string>={"salvaged-wheels":"wheels","salvaged-doors":"doors","car-battery":"battery","salvaged-engine":"engine"};
  if(salvage[goodId])return <span className="commodity-art" style={{width:size,height:size}} aria-hidden="true"><SalvageArtwork part={salvage[goodId]}/></span>;
  const art=commodityArt[goodId];
