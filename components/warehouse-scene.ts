@@ -1,7 +1,9 @@
+import {garageBay} from "./garage-bay";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
 export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number}){
+ const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
  const software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
@@ -45,7 +47,11 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   if(!batches.has(m))batches.set(m,[]);
   batches.get(m)!.push(mat);
  }
+ const labelMat=new T.MeshBasicMaterial({color:0xd9ba84});
  const glow=new T.MeshBasicMaterial({color:0xffe6a1});
+ if(garage){
+  garageBay(scene,box,s,{iron,wood,brick,floor,glow,harbor});
+ }else{
  box(0,-.1,0,16,.2,24,floor);box(0,8,0,16,.2,24,iron);
  for(const side of [-1,1]){
   box(0,4,12*side,16,8,.2,brick);
@@ -136,7 +142,6 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   }
  }
  // Rack uprights, shelf lips, numbered picking bays and pallet slats.
- const labelMat=new T.MeshBasicMaterial({color:0xd9ba84});
  for(let r=0;r<3;r++){
   const y=.12+r*1.25;
   box(-5.09,y,0,.08,.19,9.1,iron);
@@ -163,44 +168,48 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   }
  }
  for(const x of [-6.8,-5.2])for(const z of [-4.5,0,4.5])box(x,1.92,z,.12,3.84,.12,iron);
+ }
+ const benchOffset=garage?3.92:0;
+ const bench:typeof box=(x,y,z,w,h,d,m,a)=>box(x-benchOffset,y,z,w,h,d,m,a);
  if(s.station_space){
-  box(5.9,1,0,1.65,.18,4,wood);
-  for(const x of [5.3,6.5])for(const z of [-1.7,1.7])box(x,.5,z,.17,1,.17,iron);
-  box(6.6,1.62,0,.12,1.3,4,wood);
-  for(let i=0;i<8;i++)box(6.48,1.6,i*.44-1.6,.12,.3+i%3*.15,.1,brass);
+  bench(5.9,1,0,1.65,.18,4,wood);
+  for(const x of [5.3,6.5])for(const z of [-1.7,1.7])bench(x,.5,z,.17,1,.17,iron);
+  bench(6.6,1.62,0,.12,1.3,4,wood);
+  for(let i=0;i<8;i++)bench(6.48,1.6,i*.44-1.6,.12,.3+i%3*.15,.1,brass);
   // Cabinet, drawer pulls, rail, vice, tool handles and bent-neck task lamp.
-  box(5.9,.51,1.14,1.25,.94,1.36,wood);
+  bench(5.9,.51,1.14,1.25,.94,1.36,wood);
   for(let i=0;i<4;i++){
    const y=.18+i*.215;
-   box(5.24,y,1.14,.11,.196,1.25,0x44332a);
-   box(5.15,y,1.14,.08,.042,.38,brass);
+   bench(5.24,y,1.14,.11,.196,1.25,0x44332a);
+   bench(5.15,y,1.14,.08,.042,.38,brass);
   }
-  box(5.92,.26,-.64,1.19,.095,2.1,wood);
-  for(let j=0;j<5;j++)box(5.92,.42,-1.4+j*.26,.84,.19,.23,j%2?wood:iron);
-  box(5.48,1.155,-1.3,.65,.13,.65,iron);
+  bench(5.92,.26,-.64,1.19,.095,2.1,wood);
+  for(let j=0;j<5;j++)bench(5.92,.42,-1.4+j*.26,.84,.19,.23,j%2?wood:iron);
+  bench(5.48,1.155,-1.3,.65,.13,.65,iron);
   for(const z of [-1.52,-1.17]){
-   box(5.46,1.31,z,.46,.25,.12,0x354956);
-   box(5.46,1.46,z,.51,.06,.14,iron);
+   bench(5.46,1.31,z,.46,.25,.12,0x354956);
+   bench(5.46,1.46,z,.51,.06,.14,iron);
   }
-  box(5.45,1.27,-1.28,.095,.095,.97,iron);
-  box(5.45,1.27,-.8,.047,.45,.047,brass);
-  box(6.32,1.88,0,.08,.065,3.8,iron);
+  bench(5.45,1.27,-1.28,.095,.095,.97,iron);
+  bench(5.45,1.27,-.8,.047,.45,.047,brass);
+  bench(6.32,1.88,0,.08,.065,3.8,iron);
   for(let i=0;i<8;i++){
    const z=i*.44-1.6;
-   box(6.36,1.56,z,.07,.25,.087,wood);
-   box(6.34,1.88,z,.09,.11,i%2?.24:.12,iron);
+   bench(6.36,1.56,z,.07,.25,.087,wood);
+   bench(6.34,1.88,z,.09,.11,i%2?.24:.12,iron);
   }
-  box(5.73,1.105,0,.87,.026,.95,0x355365);
-  for(let i=0;i<6;i++)box(5.7,1.122,-.32+i*.11,.52,.005,.009,labelMat);
-  box(6,1.13,1.42,.41,.09,.41,iron);
-  box(6.06,1.49,1.42,.055,.78,.055,brass,-.2);
-  box(5.84,1.95,1.42,.63,.055,.055,brass,-.33);
-  box(5.56,2,1.42,.37,.19,.36,0x214537);
-  box(5.56,1.89,1.42,.33,.04,.33,glow);
+  bench(5.73,1.105,0,.87,.026,.95,0x355365);
+  for(let i=0;i<6;i++)bench(5.7,1.122,-.32+i*.11,.52,.005,.009,labelMat);
+  bench(6,1.13,1.42,.41,.09,.41,iron);
+  bench(6.06,1.49,1.42,.055,.78,.055,brass,-.2);
+  bench(5.84,1.95,1.42,.63,.055,.055,brass,-.33);
+  bench(5.56,2,1.42,.37,.19,.36,0x214537);
+  bench(5.56,1.89,1.42,.33,.04,.33,glow);
   const taskLight=new T.PointLight(0xffcc88,3,2.5);
-  taskLight.position.set(5.57,1.79,1.42);scene.add(taskLight);
+  taskLight.position.set(5.57-benchOffset,1.79,1.42);scene.add(taskLight);
   box(6.3,2.2,0,.4,.06,2,glow);
  }
+
  for(const [m,matrices] of batches){
   const mesh=new T.InstancedMesh(cube,typeof m==="number"?new T.MeshStandardMaterial({color:m}):m,matrices.length);
   mesh.receiveShadow=true;mesh.castShadow=m!==glow&&m!==floor;
@@ -235,7 +244,9 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  document.addEventListener("pointerlockchange",clear);
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
- const free=(x:number,z:number)=>Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
+ const free=(x:number,z:number)=>garage?
+  Math.abs(x)<2.36&&z> -2.52&&z<3.41&&!(s.station_space&&x>.82&&Math.abs(z)<2.32):
+  Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
  
  const step=new T.Vector3(),axis=new T.Vector3(0,1,0);
  renderer.setAnimationLoop(()=>{
@@ -249,7 +260,9 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   const p=eye.position;
   if(free(p.x+step.x,p.z))p.x+=step.x;
   if(free(p.x,p.z+step.z))p.z+=step.z;
-  const next=p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
+  const next=garage?
+   (p.z< -1.32?"Storage":p.z>2.86&&Math.abs(p.x)<2?"Exit":p.x< -1.45&&Math.abs(p.z)<1?"Vehicle bays":p.x>.4&&Math.abs(p.z)<1.32?(s.station_space?"Workbench":"Install station"):""):
+   p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
   renderer.render(scene,eye);
