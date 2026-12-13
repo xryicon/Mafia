@@ -20,3 +20,18 @@ test("history and preferences handle failed reads without showing false defaults
  await page.route("**/rest/v1/rpc/market_price_history",route=>route.abort());await page.goto("/market?view=history");await expect(page.getByRole("alert").filter({hasText:"Price history could not load"})).toBeVisible();await page.unroute("**/rest/v1/rpc/market_price_history");await page.locator(".price-history").getByRole("button",{name:"Try again"}).click();await expect(page.locator(".history-table tbody tr")).toHaveCount(10);
  await page.route("**/rest/v1/rpc/telegram_preferences",route=>route.abort());await page.goto("/telegrams");await page.getByText("Alert preferences",{exact:true}).click();await expect(page.locator(".tg-preferences").getByRole("alert")).toBeVisible();await expect(page.getByRole("button",{name:"Save alert preferences"})).toHaveCount(0);await page.unroute("**/rest/v1/rpc/telegram_preferences");await page.locator(".tg-preferences").getByRole("button",{name:"Try again"}).click();await expect(page.getByLabel("Items bought",{exact:true})).toBeChecked();
 });
+
+test("Only a ready warehouse opens its private interior",async({page,request})=>{
+ await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
+ await page.goto("/warehouses");
+ const door=page.getByRole("link",{name:"Enter warehouse"});
+ await expect(door).toHaveCount(1);
+ await door.click();
+ await expect(page.locator(".wh-room canvas")).toBeVisible();
+ await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
+ await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000001");
+ for(const id of ["cccccccc-6000-4000-8000-000000000002","unknown"]){
+  await page.goto("/warehouses?enter="+id);
+  await expect(page.locator(".wh-room")).toHaveCount(0);
+ }
+});
