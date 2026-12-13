@@ -1,6 +1,6 @@
 # Active chop shops
 
-Enter from Inventory or any garage vehicle panel, at `/chop-shop`.
+Enter from the Waterfront district, Inventory or any garage vehicle panel, at `/chop-shop`.
 
 ## Player flow
 - Travel to the shop district and choose a stored stolen vehicle.
@@ -10,19 +10,19 @@ Enter from Inventory or any garage vehicle panel, at `/chop-shop`.
 - Each removed group adds 4 personal district heat by default. Scrap the shell for 2 scrap metal. Scrapping early permanently loses attached parts.
 - Progress survives reloads and pauses. Pausing immediately frees the bay; resuming joins the queue again without another fee. Five minutes without work automatically pauses the job. Merely viewing an active job does not retain its bay. Queue polling maintains presence; absent queued players also pause.
 
-## Shops
-- A city shop at the Waterfront supplies separate bays for every player, with a default $350 entry fee.
-- Install a shop in a player-owned ready garage for $5,000. Rented garages are not eligible.
-- Two bays initially; each $4,000 upgrade adds two, to a maximum of six. Owner jobs count toward capacity.
-- Owners set a fee between $0 and $300 by default; their own jobs are free. Owners receive customer fees without being online.
-- Jobs queue FIFO; resuming joins the back. Fees are snapshotted, and a changed quote requires review.
-- Shops at unavailable or transferred properties stop accepting work. Existing customers retain progress and may scrap the remaining shell; the previous owner cannot manage the sold property.
+## Public business
+- One public chop shop at the Waterfront serves everyone, with two shared bays and a FIFO queue. The city operates it before a player buys it; city entry defaults to $350.
+- A player at the Waterfront can buy the business for $5,000. No garage is required. Ownership is exclusive, but access stays public and does not require the owner to be online.
+- Owners set customer fees between $0 and $300 by default and receive fees automatically. Their own cars enter free and still use a shared bay.
+- Each $4,000 upgrade adds two bays, to a maximum of six. The owner cannot close the shop or block customers.
+- Buying preserves existing jobs, work progress, paid fees and queue order. Fees are snapshotted on entry; a changed quote requires review.
+- Legacy private shops accept no new jobs or installations. Existing customers can finish their saved jobs before using the public workshop.
 
 ## Economy / security
-Owner economy settings: `chop_shop_cost`, `chop_upgrade_cost`, `chop_city_fee`, `chop_max_fee`, `chop_heat_per_part`, `chop_idle_seconds`.
+Owner economy settings: `chop_public_price`, `chop_upgrade_cost`, `chop_city_fee`, `chop_max_fee`, `chop_heat_per_part`, `chop_idle_seconds`.
 
-Migration: `20260924220000_chop_shops.sql`. Apply before deploying the UI. Private RLS-protected shop/job/request tables; authenticated RPCs validate ownership, season, location, custody, street activity and server-side fees. The existing transaction lock serializes bay allocation, sales, travel and rewards. Each tool step has a fresh server token and minimum 500ms delay. This verifies ordered progression, not proof of human input or anti-bot protection. Retried requests return their original receipt.
+Migrations: `20260924220000_chop_shops.sql` and `20260925010000_public_chop_shop.sql`. Apply before deploying the UI. Private RLS-protected shop/job/request tables; authenticated RPCs validate ownership, season, location, custody, street activity and server-side fees. The existing transaction lock serializes bay allocation, sales, travel and rewards. Each tool step has a fresh server token and minimum 500ms delay. This verifies ordered progression, not proof of human input or anti-bot protection. Retried requests return their original receipt.
 
 Salvaged parts can be traded/stored now. Vehicle repairs, condition-based rewards, buyer contracts and tool upgrades are future extensions, not included.
 
-Validation: database integration suite `supabase/tests/chop_shops.sql`; browser suite `tests/e2e/chop-shop.spec.ts`.
+Validation: database integration suite `supabase/tests/chop_shops.sql` and `supabase/tests/public_chop_shop.sql`; browser suite `tests/e2e/chop-shop.spec.ts`.
