@@ -29,6 +29,12 @@ test("Only a ready warehouse opens its private interior",async({page,request})=>
  await door.click();
  await expect(page.locator(".wh-room canvas")).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
+ await page.route("**/rest/v1/rpc/district_state",route=>route.fulfill({json:{district:{id:"district"},season:{id:"season"},cash:1000,property_settings:{station_cost:200,station_space:12},property_storage:[{building_id:"cccccccc-6000-4000-8000-000000000001",enabled:true,can_store:true,capacity:2000}]}}));
+ await page.getByRole("button",{name:"Install crafting station"}).click();
+ const panel=page.getByRole("dialog",{name:"Crafting station"});
+ await expect(panel).toContainText("12 storage units");
+ await panel.getByRole("button",{name:"Close"}).click();
+ await expect(panel).toBeHidden();
  await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000001");
  for(const id of ["cccccccc-6000-4000-8000-000000000002","unknown"]){
   await page.goto("/warehouses?enter="+id);
