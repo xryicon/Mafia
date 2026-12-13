@@ -2,8 +2,8 @@ import {test,expect,type Page} from "@playwright/test";
 import {cookie,token} from "../fixtures/identity.mjs";
 async function capture(page:Page,name:string){const data=(await page.screenshot({type:"jpeg",quality:65,fullPage:false,path:"test-results/"+name+".jpg"})).toString("base64");if(process.env.VISUAL_REVIEW==="1")for(let n=0;n<data.length;n+=12000)console.log("VISUAL_REVIEW_"+name+"_"+Math.floor(n/12000)+":"+data.slice(n,n+12000));}
 test.beforeEach(async({context,request})=>{test.skip(process.env.GAME_TEST_FIXTURE!=="1","Isolated test world");await request.post("http://127.0.0.1:54329/__reset_world",{headers:{Authorization:"Bearer "+token}});await context.addCookies([{name:"sb-127-auth-token",value:cookie,domain:"localhost",path:"/"}]);});
-test("city atlas, district tabs and linked property purchase",async({page})=>{
- await page.setViewportSize({width:1448,height:1086});await page.goto("/districts");await expect(page.getByRole("heading",{name:"Control the city."})).toBeVisible();await capture(page,"district-city-desktop");
+test("legacy city map redirects to dashboard, district tabs and linked property purchase",async({page})=>{
+ await page.setViewportSize({width:1448,height:1086});await page.goto("/districts");await expect(page).toHaveURL(/\/dashboard$/);await expect(page.getByRole("button",{name:"Fit map",exact:true})).toBeVisible();await capture(page,"district-city-desktop");
  await page.getByRole("link",{name:"View District"}).click();await expect(page).toHaveURL(/the-waterfront/);await capture(page,"district-overview-desktop");await page.getByText("District records & services",{exact:true}).click();await expect(page.getByRole("tab")).toHaveCount(7);
  await page.getByRole("tab",{name:"Businesses",exact:true}).click();await page.getByLabel("Search",{exact:true}).fill("Telegram");await expect(page.locator(".district-business-card")).toHaveCount(1);await page.locator(".district-business-card").click();await expect(page.getByRole("button",{name:"Plot W06",exact:false})).toHaveAttribute("aria-pressed","true");
  await page.getByRole("button",{name:"Close plot details",exact:true}).click();

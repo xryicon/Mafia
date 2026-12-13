@@ -15,12 +15,6 @@ export default async function Warehouses({searchParams}:{searchParams:Promise<{e
   const store=data.stores.find(s=>s.id===enter);
   if(!store||!["warehouse","garage"].includes(store.building_type)||store.locked||store.construction_status!=="ready"||
    (store.lease&&(!store.lease.active||!(Date.parse(store.lease.ends_at)>Date.now()))))notFound();
-  if(store.building_type==="garage"){
-   const result=await(await createClient()).rpc("street_vehicle_state");
-   const vehicles:import("@/lib/street-operations").StoredVehicle[]|undefined=result.data?.vehicles;
-   const parked=vehicles?.filter(v=>v.building_id===store.id);
-   return <WarehouseRoom store={store} count={parked?.length}/>;
-  }
   return <WarehouseRoom store={store}/>;
  }
  return <WarehouseOverview initial={data}/>;

@@ -31,7 +31,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  floor.bumpMap=floor.map;floor.bumpScale=.026;floor.roughnessMap=floor.map;floor.roughness=.92;
  const iron=new T.MeshStandardMaterial({color:0x434345,roughness:.48,metalness:.48});
  const wood=timber(),brass=0xb48249;
- const harbor=texture("blackwater-harbor-panorama",1,1);
+
  const halo=lampHalo();
  const dust=new T.BufferGeometry();
  const motes=new Float32Array(1800);
@@ -49,22 +49,12 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  }
  const labelMat=new T.MeshBasicMaterial({color:0xd9ba84});
  const glow=new T.MeshBasicMaterial({color:0xffe6a1});
- if(garage){
-  garageBay(scene,box,s,{iron,wood,brick,floor,glow,harbor});
- }else{
- box(0,-.1,0,16,.2,24,floor);box(0,8,0,16,.2,24,iron);
- for(const side of [-1,1]){
-  box(0,4,12*side,16,8,.2,brick);
-  box(8*side,.7,0,.2,1.4,24,brick);
-  box(8*side,7,0,.2,2,24,brick);
-  for(const z of [-11,11])box(side*8,3.7,z,.2,4.6,2,brick);
-  const city=new T.Mesh(new T.PlaneGeometry(112,31),new T.MeshBasicMaterial({map:harbor,color:0x9cbad3,toneMapped:false}));
-  city.position.set(side*29,6,0);city.rotation.y=-side*Math.PI/2;scene.add(city);
-  box(side*17,-.26,0,18,.4,70,floor);
+ function street(side:number,offset:number){
+  box(side*(17-offset),-.26,0,18,.4,70,floor);
   const lit=new T.MeshBasicMaterial({color:0xffbc6d,toneMapped:false});
   for(let i=-5;i<=5;i++){
    const z=i*5.7,h=5+((i+6)*7+(side+1))%5*1.6;
-   const facade=side*(17+Math.sin(i)*1.3);
+   const facade=side*(17-offset+Math.sin(i)*1.3);
    box(facade+side*2,h/2,z,4,h,5.55,brick);
    box(facade+side*2,h,z,4.4,.36,5.8,iron);
    box(facade+side*3,h+.8,z+1,.7,1.7,.7,brick);
@@ -77,11 +67,26 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
     }
    }
    if(i%2===0){
-    box(side*12,1.9,z,.12,3.8,.12,iron);
-    box(side*12,4,z,.34,.54,.34,glow);
-    box(side*12,4.3,z,.5,.12,.5,iron);
+    box(side*(12-offset),1.9,z,.12,3.8,.12,iron);
+    box(side*(12-offset),4,z,.34,.54,.34,glow);
+    box(side*(12-offset),4.3,z,.5,.12,.5,iron);
    }
   }
+ }
+ if(garage){
+  garageBay(scene,box,s,{iron,wood,brick,floor,glow});
+  street(-1,5);
+ }else{
+ const harbor=texture("blackwater-harbor-panorama",1,1);
+ box(0,-.1,0,16,.2,24,floor);box(0,8,0,16,.2,24,iron);
+ for(const side of [-1,1]){
+  box(0,4,12*side,16,8,.2,brick);
+  box(8*side,.7,0,.2,1.4,24,brick);
+  box(8*side,7,0,.2,2,24,brick);
+  for(const z of [-11,11])box(side*8,3.7,z,.2,4.6,2,brick);
+  const city=new T.Mesh(new T.PlaneGeometry(112,31),new T.MeshBasicMaterial({map:harbor,color:0x9cbad3,toneMapped:false}));
+  city.position.set(side*29,6,0);city.rotation.y=-side*Math.PI/2;scene.add(city);
+  street(side,0);
   box(2*side,.006,0,.07,.01,23,brass);
   for(let z=-10;z<=10;z+=4){
    box(side*7.7,4,z,.34,8,.32,iron);
@@ -261,7 +266,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   if(free(p.x+step.x,p.z))p.x+=step.x;
   if(free(p.x,p.z+step.z))p.z+=step.z;
   const next=garage?
-   (p.z< -1.32?"Storage":p.z>2.86&&Math.abs(p.x)<2?"Exit":p.x< -1.45&&Math.abs(p.z)<1?"Vehicle bays":p.x>.4&&Math.abs(p.z)<1.32?(s.station_space?"Workbench":"Install station"):""):
+   (p.z< -1.32?"Storage":p.z>2.86&&Math.abs(p.x)<2?"Exit":p.x>.4&&Math.abs(p.z)<1.32?(s.station_space?"Workbench":"Install station"):""):
    p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
