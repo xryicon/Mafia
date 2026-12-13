@@ -1,95 +1,69 @@
 import * as T from "three";
+import type {Store} from "@/lib/inventory";
 
 type Box=(x:number,y:number,z:number,w:number,h:number,d:number,m:number|T.Material,angle?:number)=>void;
 
-// The centre bay previews the first stored vehicle. The register lists every car.
-export function garageBay(scene:T.Scene,box:Box,steel:T.Material,light:T.Material,vehicle?:string){
- const rubber=new T.MeshStandardMaterial({color:0x151619,roughness:.92});
- const enamel=new T.MeshStandardMaterial({color:0x8c2820,roughness:.36,metalness:.27});
- const nickel=new T.MeshStandardMaterial({color:0xbdb7a1,metalness:.52,roughness:.24});
- const ochre=0xc58a44;
- function cylinder(x:number,y:number,z:number,r:number,length:number,mat:T.Material,axis:"x"|"y"|"z"="y"){
-  const mesh=new T.Mesh(new T.CylinderGeometry(r,r,length,24),mat);
-  mesh.position.set(x,y,z);
-  if(axis==="x")mesh.rotation.z=Math.PI/2;
-  if(axis==="z")mesh.rotation.x=Math.PI/2;
-  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
- }
- function plaque(title:string,x:number,y:number,z:number,w:number,h:number){
-  const c=document.createElement("canvas");c.width=1024;c.height=192;
-  const g=c.getContext("2d")!;
-  g.fillStyle="#132027";g.fillRect(0,0,1024,192);
-  g.strokeStyle="#b58344";g.lineWidth=7;g.strokeRect(10,10,1004,172);
-  g.fillStyle="#efcb92";g.font="bold 100px Georgia";g.textAlign="center";g.fillText(title.toUpperCase(),512,130,950);
-  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,toneMapped:false}));
-  mesh.position.set(x,y,z);scene.add(mesh);
- }
- // Riveted service gantry and suspended inspection lights.
+export function garageBay(scene:T.Scene,box:Box,s:Store,materials:{
+ iron:T.Material;wood:T.Material;brick:T.Material;floor:T.Material;glow:T.Material;harbor:T.Texture
+}){
+ const {iron,wood,brick,floor,glow,harbor}=materials;
+ const copper=0xb48249;
+ // A single-car sized lock-up. Keep the centre aisle clear for transfers.
+ box(0,-.1,0,6,.2,8,floor);
+ box(0,3.8,0,6,.2,8,iron);
+ box(0,1.9,-4,6,3.8,.18,brick);
  for(const side of [-1,1]){
-  const x=side*1.78;
-  box(x,1.98,-2.6,.24,3.96,.32,enamel);
-  box(x,.15,-2.6,.52,.3,.62,steel);
-  box(x,1.4,-2.41,.14,2.4,.07,nickel);
-  box(x,.57,-2.38,.29,.48,.12,steel);
-  box(x,.74,-2.3,.14,.07,.05,light);
-  box(side*.87,.065,-2.6,.45,.12,5.75,steel);
-  for(let i=0;i<20;i++)box(side*.87,.135,i*.28-5.26,.42,.015,.045,ochre);
-  box(side*1.21,3.75,-2.6,.19,.09,4,light);
-  box(side*1.21,3.86,-2.6,.32,.13,4.14,steel);
-  // Wall cabinets and spares along the back of the shop.
-  box(side*5.25,.78,-9.6,2.42,1.56,1,enamel);
-  for(let i=0;i<6;i++){
-   box(side*5.25,.18+i*.23,-9.07,2.29,.21,.08,steel);
-   box(side*5.25,.22+i*.23,-9,1.75,.035,.07,nickel);
-  }
-  for(let i=0;i<4;i++)cylinder(side*5.52,1.71+i*.27,-9.62,.49,.25,rubber);
-  plaque(side===1?"PARTS & SERVICE":"BLACKWATER TYRES",side*5.25,2.93,-9.52,3,.54);
-  for(let i=0;i<3;i++){
-   const px=side*(4.4+i*.98);
-   cylinder(px,.61,8,.45,1.2,i===1?enamel:steel);
-   for(const y of [.08,.44,.84,1.2])cylinder(px,y,8,.466,.04,nickel);
+  box(3*side,1.9,0,.18,3.8,8,brick);
+  box(2.55*side,1.9,4,.9,3.8,.2,brick);
+  box(2.12*side,1.62,3.82,.14,3.24,.21,iron);
+  box(side*1.65,.006,0,.055,.01,7.8,copper);
+ }
+ for(let z=-3;z<=3;z+=2){
+  box(0,3.55,z,6,.26,.18,wood);
+  for(const side of [-1,1])box(side*2.83,1.8,z,.14,3.6,.18,iron);
+ }
+ for(let i=0;i<20;i++)box(0,.08+i*.16,3.94,4.2,.155,.1,iron);
+ box(0,.14,3.85,4.2,.13,.1,copper);
+ box(0,1.15,3.78,.65,.085,.12,copper);
+ box(0,3.49,4,4.2,.6,.18,brick);
+ const view=new T.Mesh(new T.PlaneGeometry(3.75,1.03),new T.MeshBasicMaterial({map:harbor,toneMapped:false}));
+ view.position.set(-2.87,2.38,0);view.rotation.y=Math.PI/2;scene.add(view);
+ for(let i=-2;i<=2;i++)box(-2.81,2.38,i*.935,.09,1.17,.055,iron);
+ for(const y of [1.84,2.38,2.92])box(-2.81,y,0,.12,.06,3.84,iron);
+ // Two compact shelving units, with crate density proportional to actual occupancy.
+ for(const x of [-2.4,-1.2,0,1.2,2.4])box(x,1.43,-2.97,.085,2.86,.11,iron);
+ for(let row=0;row<3;row++){
+  const y=.16+row*.86;
+  box(0,y,-3.39,4.9,.12,.91,wood);
+  box(0,y,-2.92,4.9,.075,.06,copper);
+  for(let col=0;col<4;col++){
+   const x=-1.8+1.2*col;
+   box(x,y,-2.87,.28,.09,.04,0xd7bf91);
+   if(row*4+col>=Math.ceil(12*s.used/Math.max(1,s.capacity)))continue;
+   box(x,y+.4,-3.39,1,.65,.75,wood);
+   for(const dx of [-.35,.35])box(x+dx,y+.4,-3.39,.06,.69,.79,iron);
+   box(x,y+.4,-3,.29,.15,.025,0xd8bc8e);
   }
  }
- box(0,4,-2.6,3.86,.42,.4,enamel);
- plaque("MOTOR WORKS  ·  01",0,4,-2.38,3.2,.56);
- box(0,.01,1.05,3.8,.015,.09,ochre);
- // Ribbed steel rolling doors.
- for(const side of [-1,1]){
-  for(let i=0;i<23;i++)box(0,.12+i*.175,side*11.39,6,.162,.09,steel);
-  box(0,.24,side*11.29,5.96,.18,.12,ochre);
+ const sign=document.createElement("canvas");sign.width=1024;sign.height=128;
+ const ctx=sign.getContext("2d")!;
+ ctx.fillStyle="#101b1e";ctx.fillRect(0,0,1024,128);ctx.strokeStyle="#b48249";ctx.lineWidth=6;ctx.strokeRect(4,4,1016,120);
+ ctx.fillStyle="#edd4a7";ctx.font="bold 60px Georgia";ctx.textAlign="center";
+ ctx.fillText(s.code+"   •   STORAGE   "+s.used+" / "+s.capacity,512,85,970);
+ const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
+ const board=new T.Mesh(new T.PlaneGeometry(4,.5),new T.MeshBasicMaterial({map,toneMapped:false}));
+ board.position.set(0,2.98,-2.96);scene.add(board);
+ // Wall-mounted vehicle key cabinet, outside the storage aisle.
+ box(-2.76,1.36,0,.26,.86,1.04,wood);
+ for(const z of [-.32,0,.32]){
+  box(-2.61,1.48,z,.08,.08,.07,copper);
+  box(-2.6,1.34,z,.06,.19,.04,iron);
+  box(-2.6,1.25,z,.08,.12,.14,0xd7bf91);
  }
- plaque("EXIT",0,2.1,-11.3,1.1,.32);
- if(!vehicle)return;
- const paint=new T.MeshStandardMaterial({color:0x193631,metalness:.38,roughness:.22});
- const glass=new T.MeshStandardMaterial({color:0x293d4b,roughness:.15,metalness:.5});
- // Coach body, running boards, upright grille and whitewall tyres.
- box(0,.74,-2.58,1.76,.66,4.62,paint);
- box(0,1.3,-3.22,1.78,1.12,2.62,paint);
- box(0,1.92,-3.22,1.89,.16,2.8,rubber);
- box(0,1.05,-1.15,1.41,.54,1.75,paint);
- box(0,1.55,-1.89,1.58,.54,.07,glass);
- box(0,1.55,-1.84,.045,.58,.04,nickel);
- box(0,1.55,-4.55,1.5,.51,.05,glass);
- box(0,.91,-.21,1,.91,.12,nickel);
- for(let i=-7;i<=7;i++)box(i*.059,.91,-.14,.033,.79,.035,rubber);
- box(0,.46,-.045,2.16,.135,.16,nickel);
- plaque(vehicle,0,.47,.045,1.04,.2);
- for(const side of [-1,1]){
-  box(side*.98,.42,-2.53,.39,.09,3.34,rubber);
-  for(const z of [-2.57,-3.85]){
-   box(side*.9,1.55,z,.05,.54,1.12,glass);
-   box(side*.93,1.23,z,.04,.04,1.26,nickel);
-   box(side*.93,1.1,z-.36,.07,.05,.2,nickel);
-  }
-  cylinder(side*.76,1.08,-.29,.2,.26,nickel,"z");
-  cylinder(side*.76,1.08,-.15,.16,.03,light,"z");
-  for(const z of [-1,-4.16]){
-   box(side*.96,1.07,z,.44,.11,1.26,paint);
-   cylinder(side*.96,.59,z,.45,.32,rubber,"x");
-   cylinder(side*1.13,.59,z,.342,.035,nickel,"x");
-   cylinder(side*1.16,.59,z,.26,.045,paint,"x");
-   cylinder(side*1.2,.59,z,.14,.06,nickel,"x");
-  }
+ scene.add(new T.HemisphereLight(0xcfdff7,0x765741,1.05));
+ for(const z of [-1.6,1.6]){
+  box(0,3.32,z,1.36,.1,.3,iron);box(0,3.24,z,1.24,.06,.23,glow);
+  const lamp=new T.PointLight(0xffc282,16,7);
+  lamp.position.set(0,3.09,z);lamp.castShadow=z<0;lamp.shadow.mapSize.setScalar(256);lamp.shadow.normalBias=.025;scene.add(lamp);
  }
 }

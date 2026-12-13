@@ -9,12 +9,12 @@ const RoomPanel=dynamic(()=>import("./warehouse-panel"));
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
-export function WarehouseRoom({store,vehicle,count}:{store:Store;vehicle?:string;count?:number}){
+export function WarehouseRoom({store,count}:{store:Store;count?:number}){
  const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
  const [message,setMessage]=useState("Opening the loading doors…");
  const [near,setNear]=useState("");
- const pose=useRef({x:0,z:7,yaw:0,pitch:0});
+ const pose=useRef({x:0,z:garage?2.45:7,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
  const keys=useRef(new Set<string>());
@@ -39,7 +39,7 @@ export function WarehouseRoom({store,vehicle,count}:{store:Store;vehicle?:string
   const input=keys.current;
   import("./warehouse-scene").then(({startRoom})=>{
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,vehicle);
+   stop=startRoom(ref.current,store,input,setNear,pose.current);
    setMessage("");
   }).catch(()=>{if(!disposed)setMessage("3D unavailable. You can still manage this property below.");});
   const check=()=>{
@@ -49,11 +49,11 @@ export function WarehouseRoom({store,vehicle,count}:{store:Store;vehicle?:string
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload();};
   window.addEventListener("pageshow",restore);
   return ()=>{disposed=true;clearInterval(timer);window.removeEventListener("pageshow",restore);stop?.();input.clear();};
- },[store,vehicle]);
+ },[store]);
  const storage="/inventory?building="+store.id,craft="/crafting?building="+store.id;
  return <><main className={"wh-room"+(garage?" wh-garage":"")}>
   <canvas ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk."}/>
-  <header><div><small>{store.district} · {store.lease?"Leased":"Owned"}</small><h1>{store.name} · {store.code}</h1></div><a href="/warehouses">Exit ↗</a></header>
+  <header><div><small>{store.district} · {store.lease?"Leased":"Owned"}</small><h1>{garage?"Garage storage":store.name} · {store.code}</h1></div><a href="/warehouses">Exit ↗</a></header>
   {message&&<p role="status">{message}</p>}
   {near&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}

@@ -54,7 +54,7 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  }
 });
 
-test("Garage entry opens the vehicle register at the service bay",async({page,request})=>{
+test("Garage entry opens smaller storage and keeps the vehicle register available",async({page,request})=>{
  test.setTimeout(90000);
  await page.setViewportSize({width:840,height:640});
  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
@@ -64,9 +64,14 @@ test("Garage entry opens the vehicle register at the service bay",async({page,re
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
  await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000002");
  await page.keyboard.down("w");
- try{await expect(page.locator(".wh-use")).toContainText("Vehicle bays",{timeout:20000});}
+ await expect(page.locator(".wh-room footer")).toContainText("0 / 200");
+ try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:20000});}
  finally{await page.keyboard.up("w");}
  await page.keyboard.press("e");
+ const shelves=page.getByRole("dialog",{name:"Storage",exact:true});
+ await expect(shelves.getByText("On the shelves")).toBeVisible();
+ await shelves.getByRole("button",{name:"Back to garage"}).click();
+ await page.locator(".wh-room footer").getByRole("button",{name:/Vehicle bays/}).click();
  const register=page.getByRole("dialog",{name:"Vehicle bays"});
  await expect(register).toContainText("No vehicles stored in this garage");
  await register.getByRole("button",{name:"Back to garage"}).click();

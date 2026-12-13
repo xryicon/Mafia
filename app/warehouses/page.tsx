@@ -19,7 +19,7 @@ export default async function Warehouses({searchParams}:{searchParams:Promise<{e
    const result=await(await createClient()).rpc("street_vehicle_state");
    const vehicles:import("@/lib/street-operations").StoredVehicle[]|undefined=result.data?.vehicles;
    const parked=vehicles?.filter(v=>v.building_id===store.id);
-   return <WarehouseRoom store={store} vehicle={parked?.[0]?.name} count={parked?.length}/>;
+   return <WarehouseRoom store={store} count={parked?.length}/>;
   }
   return <WarehouseRoom store={store}/>;
  }
