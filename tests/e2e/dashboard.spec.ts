@@ -121,7 +121,7 @@ test("quick actions can be selected, reordered, saved and reset",async({page})=>
  await quick.getByRole('button',{name:'Save shortcuts',exact:true}).click();
  await expect(quick.getByRole('link',{name:'Scavenging',exact:true})).toHaveCount(0);
  await expect(quick.getByRole('link',{name:'Inventory',exact:true})).toHaveAttribute('href','/inventory');
- await page.reload();await expect(quick.locator(':scope > .command-button').nth(5)).toHaveText('Inventory');
+ await page.reload();await expect(quick.locator(':scope > .command-button').nth(6)).toHaveText('Inventory');
  await quick.getByRole('button',{name:'Customize',exact:true}).click();
  await quick.getByRole('button',{name:'Reset to default',exact:true}).click();
  await quick.getByRole('button',{name:'Cancel',exact:true}).click();
