@@ -47,6 +47,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   if(!batches.has(m))batches.set(m,[]);
   batches.get(m)!.push(mat);
  }
+ const labelMat=new T.MeshBasicMaterial({color:0xd9ba84});
  const glow=new T.MeshBasicMaterial({color:0xffe6a1});
  if(garage){
   garageBay(scene,box,s,{iron,wood,brick,floor,glow,harbor});
@@ -141,7 +142,6 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   }
  }
  // Rack uprights, shelf lips, numbered picking bays and pallet slats.
- const labelMat=new T.MeshBasicMaterial({color:0xd9ba84});
  for(let r=0;r<3;r++){
   const y=.12+r*1.25;
   box(-5.09,y,0,.08,.19,9.1,iron);
