@@ -3,9 +3,8 @@ import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {money} from "@/lib/game";
-import {atlasAreas} from "@/lib/dashboard";
-import {centroid,points,districtTabs,type DistrictState,type DistrictTab,type DistrictEvent,type Plot} from "@/lib/districts";
-import {PanMap,PlotMap} from "./district-map";
+import {districtTabs,type DistrictState,type DistrictTab,type DistrictEvent,type Plot} from "@/lib/districts";
+import {PlotMap} from "./district-map";
 import {DistrictProperties,DistrictPropertyHeader} from "./district-properties";
 import {PlotDetails,DistrictActionForm,type DistrictAction} from "./district-details";
 
@@ -14,15 +13,7 @@ function Events({events,select}:{events:DistrictEvent[];select:(id:string)=>void
  const icons:Record<string,string>={property:"⌂",business:"▥",economy:"◇",gang:"♜",resources:"⬡",system:"◉"};
  return <ol className="district-events">{events.map(e=><li key={e.id}><span className={"event-icon "+e.category}>{icons[e.category]}</span><div><p>{e.description}</p><div className="event-links"><time dateTime={e.created_at}>{new Date(e.created_at).toLocaleString()}</time>{e.plot_id&&<button onClick={()=>select(e.plot_id!)}>View plot ↗</button>}{e.actor_id&&<Link href={"/players/"+e.actor_id}>{e.actor_name}</Link>}{e.gang_id&&<Link href="/gangs">View gang ↗</Link>}</div></div></li>)}{!events.length&&<li><Empty>No recorded activity here yet.</Empty></li>}</ol>;
 }
-function CityMap({state}:{state:DistrictState}){
- const [selected,setSelected]=useState(state.districts.find(d=>d.slug==="the-waterfront")?.id??state.districts[0]?.id),d=state.districts.find(d=>d.id===selected);
- return <div className="blackwater-map"><div className="city-map-heading"><div><p className="eyebrow">BLACKWATER / CITY ATLAS</p><h1>Control the city.</h1></div><p>A player-driven economy.<br/>Every fortune starts somewhere.</p></div>
- <div className="city-map-stage"><PanMap label="Blackwater city map" background="/art/command-city.jpg" height={560}>{state.districts.map(d=>{const polygon=atlasAreas.find(a=>a.slug===d.slug)?.polygon??d.city_polygon.map(([x,y])=>[x,y*560/800] as [number,number]);const [x,y]=centroid(polygon);return <g key={d.id} className={"city-district-zone"+(selected===d.id?" selected":"")} role="button" tabIndex={0} aria-label={"Select "+d.name} onClick={()=>{location.href="/districts/"+d.slug;}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();location.href="/districts/"+d.slug;}}}><polygon points={points(polygon)}/><text x={x} y={y} textAnchor="middle">{d.name.toUpperCase()}</text></g>;})}</PanMap>
- <aside className="city-district-index district-panel"><p className="eyebrow">DISTRICTS</p><h2>Power moves people.</h2><div className="city-district-options">{state.districts.map(d=><button key={d.id} className={selected===d.id?"active":""} onClick={()=>setSelected(d.id)}><i/><span><strong>{d.name}</strong><small>{d.runtime_status??d.status}</small></span><span>↗</span></button>)}</div><div className="city-map-legend"><span>◌ Open district</span><span>◇ Player-driven trade</span><span>⌂ Seasonal ownership</span></div>{state.can_manage&&<Link href="/owner?section=districts">Manage districts ↗</Link>}</aside>
- {d&&<aside className="city-district-preview district-panel"><span className="eyebrow">DISTRICT DOSSIER</span><h2>{d.name}</h2><img src={d.image_url} alt={d.name+" at night"}/><p className="district-tagline">{d.tagline}</p><p>{d.description}</p><dl className="district-facts"><div><dt>Status</dt><dd>{d.runtime_status??d.status}</dd></div><div><dt>Available plots</dt><dd>{d.available_plots}</dd></div><div><dt>Active businesses</dt><dd>{d.active_businesses}</dd></div><div><dt>District tax</dt><dd>{d.tax_rate}%</dd></div></dl><Link className="district-gold" href={"/districts/"+d.slug}>View District <span>→</span></Link>{d.slug==="the-waterfront"&&<Link className="district-gold" href="/chop-shop">Public chop shop →</Link>}</aside>}
- </div><div className="city-map-bottom"><section className="district-panel"><header className="district-panel-heading"><h2>Recent city activity</h2><span className="live-label">● Live records</span></header><Events events={state.events.slice(0,3)} select={id=>{const e=state.events.find(e=>e.plot_id===id),d=state.districts.find(d=>d.id===e?.district_id);if(d)location.href="/districts/"+d.slug+"?tab=Plots&plot="+id;}}/></section><div className="city-map-note"><span>01 / THE CITY REGISTRY</span><p>Own the land.<br/>Supply the city.<br/><em>Build your influence.</em></p></div></div></div>;
-}
-export function DistrictExplorer({initial,slug}:{initial:DistrictState;slug?:string}){
+export function DistrictExplorer({initial,slug}:{initial:DistrictState;slug:string}){
  const [state,setState]=useState(initial),[tab,setTab]=useState<DistrictTab>("Overview"),[selected,setSelected]=useState<string|null>(null),[detailSection,setDetailSection]=useState("plot"),[filter,setFilter]=useState("all"),[query,setQuery]=useState(""),[type,setType]=useState("all"),[owner,setOwner]=useState("all"),[status,setStatus]=useState("all"),[buys,setBuys]=useState("all"),[sells,setSells]=useState("all"),[ownership,setOwnership]=useState("all"),[eventFilter,setEventFilter]=useState("all"),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[failed,setFailed]=useState(false),[moreEvents,setMoreEvents]=useState<DistrictEvent[]>([]);
  const dialog=useRef<HTMLDialogElement>(null),mounted=useRef(true),actionLock=useRef(false),pending=useRef<{action:string;payload:Record<string,unknown>}|null>(null);
  const [retry,setRetry]=useState(false);
@@ -51,7 +42,6 @@ export function DistrictExplorer({initial,slug}:{initial:DistrictState;slug?:str
  };
  const p=state.plots.find(p=>p.id===selected);
  useEffect(()=>{if(!p||(tab!=="Plots"&&tab!=="Overview"))return;const sheet=dialog.current;if(!sheet)return;const mq=matchMedia("(max-width: 900px)");const sync=()=>{if((mq.matches||tab==="Overview")&&!sheet.open)sheet.showModal();else if(!mq.matches&&tab!=="Overview"&&sheet.open)sheet.close();};sync();mq.addEventListener("change",sync);return()=>mq.removeEventListener("change",sync);},[p?.id,tab]);
- if(!slug)return <CityMap state={state}/>;
  const d=state.district,telegram=state.businesses.find(b=>b.telegram_fee!==null),ownPlots=state.plots.filter(p=>p.owner_id===state.player_id),totalInfluence=state.territory.neutral_influence+state.influence.reduce((sum,g)=>sum+g.influence,0);
  const businesses=state.businesses.filter(b=>(b.name+" "+b.description+" "+b.owner_name).toLowerCase().includes(query.toLowerCase())&&(type==="all"||b.business_type===type)&&(owner==="all"||b.owner_id===owner)&&(status==="all"||b.status===status)&&(buys==="all"||b.buys.includes(buys))&&(sells==="all"||b.sells.includes(sells))&&(ownership==="all"||b.owner_type===ownership));
  const close=()=>navigate(tab,null);

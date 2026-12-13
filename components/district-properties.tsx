@@ -16,7 +16,7 @@ export function propertyImage(p:Plot,state:DistrictState){
 export function DistrictPropertyHeader({state}:{state:DistrictState}){
  const d=state.district,telegram=state.businesses.find(b=>b.telegram_fee!==null);
  return <div className="dp-masthead"><header className="dp-banner" style={{backgroundImage:'linear-gradient(90deg,#071114ef,#07111440),url("'+d.image_url+'")'}}>
- <Link className="dp-back" href="/districts">City map <span>› {d.name}</span></Link>
+ <Link className="dp-back" href="/dashboard">City map <span>› {d.name}</span></Link>
  <p className="dp-eyebrow">BLACKWATER / {d.district_type} DISTRICT</p><h1>{d.name}</h1>
  <p className="dp-tagline">{d.tagline}</p><span className="dp-rule"/><p className="dp-description">{d.description}</p>
  <div className="dp-banner-foot"><span>{state.season.name}</span><Link href={"/bin-diving?district="+d.slug}>Scavenging ↗</Link></div>

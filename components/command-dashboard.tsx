@@ -101,7 +101,7 @@ export function CommandDashboard({initial}:{initial:DashboardData}){
  const game=data.game,ds=data.district,d=ds?.district,player=data.city?.player;
  const playerRank=player?.rank??rank(game.player.xp,game.settings),progress=respectProgress(game.player.xp,game.settings);
  const playing=seasonPlayable(game.season,now),cooldown=remaining(game.player.job_ready_at,now);
- const districtPath=d?"/districts/"+d.slug:"/districts";
+ const districtPath=d?"/districts/"+d.slug:"/dashboard";
  const influenceTotal=(ds?.territory.neutral_influence??0)+(ds?.influence.reduce((sum,g)=>sum+g.influence,0)??0);
  const ownInfluence=ds?.influence.find(g=>g.gang_id===ds.gang_id)?.influence??0,neutral=ds?.territory.neutral_influence??0;
  const share=(value:number)=>influenceTotal?value/influenceTotal*100:0;
