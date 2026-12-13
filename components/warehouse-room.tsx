@@ -9,7 +9,8 @@ const RoomPanel=dynamic(()=>import("./warehouse-panel"));
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
-export function WarehouseRoom({store}:{store:Store}){
+export function WarehouseRoom({store,vehicle,count}:{store:Store;vehicle?:string;count?:number}){
+ const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
  const [message,setMessage]=useState("Opening the loading doors…");
  const [near,setNear]=useState("");
@@ -38,9 +39,9 @@ export function WarehouseRoom({store}:{store:Store}){
   const input=keys.current;
   import("./warehouse-scene").then(({startRoom})=>{
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,vehicle);
    setMessage("");
-  }).catch(()=>{if(!disposed)setMessage("3D unavailable. You can still manage this warehouse below.");});
+  }).catch(()=>{if(!disposed)setMessage("3D unavailable. You can still manage this property below.");});
   const check=()=>{
    if(store.lease&&Date.parse(store.lease.ends_at)<=Date.now())location.replace("/warehouses");
   };
@@ -48,10 +49,10 @@ export function WarehouseRoom({store}:{store:Store}){
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload();};
   window.addEventListener("pageshow",restore);
   return ()=>{disposed=true;clearInterval(timer);window.removeEventListener("pageshow",restore);stop?.();input.clear();};
- },[store]);
+ },[store,vehicle]);
  const storage="/inventory?building="+store.id,craft="/crafting?building="+store.id;
- return <><main className="wh-room">
-  <canvas ref={ref} aria-label="Warehouse interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk."/>
+ return <><main className={"wh-room"+(garage?" wh-garage":"")}>
+  <canvas ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk."}/>
   <header><div><small>{store.district} · {store.lease?"Leased":"Owned"}</small><h1>{store.name} · {store.code}</h1></div><a href="/warehouses">Exit ↗</a></header>
   {message&&<p role="status">{message}</p>}
   {near&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
@@ -60,9 +61,10 @@ export function WarehouseRoom({store}:{store:Store}){
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer><small>{locked?"WASD to walk · E to interact · Esc releases mouse":"Click scene to capture mouse · WASD to walk"}</small><a href={storage}>Storage · {store.used} / {store.capacity}</a>
    {store.station_space?<a href={craft}>Crafting station</a>:<StationInstall store={store}/>}
-   <a href={"/districts/"+store.district_slug+"?plot="+store.plot_id}>Property</a>
+   {garage&&<button onClick={()=>useObject("Vehicle bays")}>Vehicle bays · {count??"Refresh"}</button>}
+   <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
- </main>{panel&&<RoomPanel building={store.id} name={panel} close={()=>{setPanel("");router.refresh();}}/>}</>;
+ </main>{panel&&<RoomPanel garage={garage} building={store.id} name={panel} close={()=>{setPanel("");router.refresh();}}/>}</>;
 }
 
 function StationInstall({store}:{store:Store}){

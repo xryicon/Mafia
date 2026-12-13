@@ -21,7 +21,7 @@ test("history and preferences handle failed reads without showing false defaults
  await page.route("**/rest/v1/rpc/telegram_preferences",route=>route.abort());await page.goto("/telegrams");await page.getByText("Alert preferences",{exact:true}).click();await expect(page.locator(".tg-preferences").getByRole("alert")).toBeVisible();await expect(page.getByRole("button",{name:"Save alert preferences"})).toHaveCount(0);await page.unroute("**/rest/v1/rpc/telegram_preferences");await page.locator(".tg-preferences").getByRole("button",{name:"Try again"}).click();await expect(page.getByLabel("Items bought",{exact:true})).toBeChecked();
 });
 
-test("Only a ready warehouse opens its private interior",async({page,request})=>{
+test("A ready warehouse opens its private interior and rejects unknown IDs",async({page,request})=>{
  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
  await page.goto("/warehouses");
  const door=page.getByRole("link",{name:"Enter warehouse"});
@@ -48,8 +48,28 @@ test("Only a ready warehouse opens its private interior",async({page,request})=>
  await storage.getByRole("button",{name:"Back to warehouse"}).click();
  await expect(storage).toBeHidden();
  await expect(page.locator(".wh-room canvas")).toBeVisible();
- for(const id of ["cccccccc-6000-4000-8000-000000000002","unknown"]){
+ for(const id of ["unknown"]){
   await page.goto("/warehouses?enter="+id);
   await expect(page.locator(".wh-room")).toHaveCount(0);
  }
+});
+
+test("Garage entry opens the vehicle register at the service bay",async({page,request})=>{
+ test.setTimeout(90000);
+ await page.setViewportSize({width:840,height:640});
+ await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
+ await page.goto("/warehouses");
+ await page.getByRole("link",{name:"Enter garage",exact:true}).click();
+ await expect(page.getByLabel(/Garage interior/)).toBeVisible();
+ await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
+ await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000002");
+ await page.keyboard.down("w");
+ try{await expect(page.locator(".wh-use")).toContainText("Vehicle bays",{timeout:20000});}
+ finally{await page.keyboard.up("w");}
+ await page.keyboard.press("e");
+ const register=page.getByRole("dialog",{name:"Vehicle bays"});
+ await expect(register).toContainText("No vehicles stored in this garage");
+ await register.getByRole("button",{name:"Back to garage"}).click();
+ await expect(register).toBeHidden();
+ await expect(page.locator(".wh-garage canvas")).toBeVisible();
 });

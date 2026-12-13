@@ -3,12 +3,13 @@ import {useEffect,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import type {InventoryState,Stock,Gear} from "@/lib/inventory";
 import type {CraftState} from "@/lib/crafting";
+import {GarageVehicles} from "./garage-vehicles";
 import {CraftingWorkspace} from "./crafting-workspace";
 import {InventoryTransfer as Transfer,type Move} from "./inventory-workspace";
 import {useInventory} from "./use-inventory";
 import {CommodityArtwork} from "./commodity-artwork";
 
-export default function RoomPanel({building,name,close}:{building:string;name:string;close:()=>void}){
+export default function RoomPanel({building,name,close,garage}:{garage:boolean;building:string;name:string;close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
  const [craft,setCraft]=useState<CraftState>(),[bag,setBag]=useState<InventoryState>(),[error,setError]=useState(false);
  useEffect(()=>{
@@ -17,6 +18,7 @@ export default function RoomPanel({building,name,close}:{building:string;name:st
   dialog.showModal();
   void (async()=>{
    try{
+    if(name==="Vehicle bays")return;
     const db=createClient();
     if(name==="Workbench"){
      const r=await db.rpc("crafting_state",{p_building:building});
@@ -32,8 +34,8 @@ export default function RoomPanel({building,name,close}:{building:string;name:st
   return ()=>{active=false;dialog.close();};
  },[building,name]);
  return <dialog className="wh-sheet" aria-label={name} ref={ref} onCancel={e=>{e.preventDefault();close();}}>
-  <div className="wh-title"><strong>{name}</strong><button onClick={close}>Back to warehouse ×</button></div>
-  {error?<p role="alert">This workspace is unavailable. Close and try again.</p>:craft?<CraftingWorkspace initial={craft}/>:bag?<Shelves initial={bag} building={building}/>:<p role="status">Opening {name}…</p>}
+  <div className="wh-title"><strong>{name}</strong><button onClick={close}>Back to {garage?"garage":"warehouse"} ×</button></div>
+  {name==="Vehicle bays"?<GarageVehicles buildingId={building}/>:error?<p role="alert">This workspace is unavailable. Close and try again.</p>:craft?<CraftingWorkspace initial={craft}/>:bag?<Shelves initial={bag} building={building}/>:<p role="status">Opening {name}…</p>}
  </dialog>;
 }
 

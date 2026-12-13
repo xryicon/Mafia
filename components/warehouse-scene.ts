@@ -1,7 +1,9 @@
+import {garageBay} from "./garage-bay";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
-export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number}){
+export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},vehicle?:string){
+ const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
  const software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
@@ -119,7 +121,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  const sign=document.createElement("canvas");sign.width=1024;sign.height=160;
  const ctx=sign.getContext("2d")!;
  ctx.fillStyle="#10191a";ctx.fillRect(0,0,1024,160);ctx.strokeStyle="#c39258";ctx.lineWidth=5;ctx.strokeRect(8,8,1008,144);
- ctx.fillStyle="#f1ca8c";ctx.textAlign="center";ctx.font="bold 80px Georgia";ctx.fillText("BLACKWATER  ·  "+s.code,512,108,960);
+ ctx.fillStyle="#f1ca8c";ctx.textAlign="center";ctx.font="bold 80px Georgia";ctx.fillText((garage?"MOTOR GARAGE  ·  ":"BLACKWATER  ·  ")+s.code,512,108,960);
  const board=new T.Mesh(new T.PlaneGeometry(6.6,1.03),new T.MeshBasicMaterial({map:new T.CanvasTexture(sign)}));
  board.position.set(0,4.98,-11.5);scene.add(board);
  // Cool skylight cutting across the warm loading bay.
@@ -201,6 +203,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   taskLight.position.set(5.57,1.79,1.42);scene.add(taskLight);
   box(6.3,2.2,0,.4,.06,2,glow);
  }
+ if(garage)garageBay(scene,box,iron,glow,vehicle);
  for(const [m,matrices] of batches){
   const mesh=new T.InstancedMesh(cube,typeof m==="number"?new T.MeshStandardMaterial({color:m}):m,matrices.length);
   mesh.receiveShadow=true;mesh.castShadow=m!==glow&&m!==floor;
@@ -235,7 +238,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  document.addEventListener("pointerlockchange",clear);
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
- const free=(x:number,z:number)=>Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
+ const free=(x:number,z:number)=>!(garage&&((Math.abs(x)<2.13&&z> -5.9&&z<.6)||(Math.abs(x)>3.5&&((z>7.16&&z<8.84)||(z< -8.6&&z> -10.6)))))&&Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
  
  const step=new T.Vector3(),axis=new T.Vector3(0,1,0);
  renderer.setAnimationLoop(()=>{
@@ -249,7 +252,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   const p=eye.position;
   if(free(p.x+step.x,p.z))p.x+=step.x;
   if(free(p.x,p.z+step.z))p.z+=step.z;
-  const next=p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
+  const next=garage&&Math.abs(p.x)<2.95&&p.z>=-7.2&&p.z<=2.4?"Vehicle bays":p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
   renderer.render(scene,eye);
