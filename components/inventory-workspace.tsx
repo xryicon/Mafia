@@ -6,8 +6,8 @@ import {CommodityArtwork} from "@/components/commodity-artwork";
 import {useInventory} from "@/components/use-inventory";
 import {categoryNames,countGood,storeReady,equipmentSlots,kg,carryRoom,type Gear,type InventoryGood,type InventoryState} from "@/lib/inventory";
 import {money} from "@/lib/game";
-export type Move={action:"store"|"retrieve";good:InventoryGood;season:string;building?:string;gear?:Gear};
-export function Transfer({move,h,close,fixedBuilding}:{move:Move;h:ReturnType<typeof useInventory>;close:()=>void;fixedBuilding?:string}){
+type Move={action:"store"|"retrieve";good:InventoryGood;season:string;building?:string;gear?:Gear};
+function Transfer({move,h,close,fixedBuilding}:{move:Move;h:ReturnType<typeof useInventory>;close:()=>void;fixedBuilding?:string}){
  const dialog=useRef<HTMLDialogElement>(null),[building,setBuilding]=useState(move.building??h.data.stores.find(s=>storeReady(s)&&(move.action==="store"?s.enabled&&!s.listed:countGood(s.contents,move.good.id)>0))?.id??""),[quantity,setQuantity]=useState(String(move.gear?.quantity??1));
  const d=h.data,storing=move.action==="store",eligible=d.stores.filter(s=>(!fixedBuilding||s.id===fixedBuilding)&&storeReady(s)&&(storing?s.enabled&&!s.listed:(move.gear?s.id===move.gear.building_id:s.contents.some(x=>x.good_id===move.good.id&&x.quantity>0))));
  const selected=eligible.find(s=>s.id===building),available=move.gear?.quantity??(storing?countGood(d.carried,move.good.id):countGood(selected?.contents??[],move.good.id));

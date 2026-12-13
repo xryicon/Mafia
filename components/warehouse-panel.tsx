@@ -4,7 +4,7 @@ import {createClient} from "@/lib/supabase/client";
 import type {InventoryState,Stock,Gear} from "@/lib/inventory";
 import type {CraftState} from "@/lib/crafting";
 import {CraftingWorkspace} from "./crafting-workspace";
-import {Transfer,type Move} from "./inventory-workspace";
+import {InventoryTransfer as Transfer,type Move} from "./inventory-workspace";
 import {useInventory} from "./use-inventory";
 import {CommodityArtwork} from "./commodity-artwork";
 
