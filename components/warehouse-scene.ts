@@ -6,7 +6,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
  const software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
  const mobile=matchMedia("(pointer:coarse)").matches;
- renderer.setPixelRatio(software?.5:Math.min(mobile?1.4:2,window.devicePixelRatio));
+ renderer.setPixelRatio(software ? .5 : Math.min(mobile?1.4:2,window.devicePixelRatio));
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.18;
  renderer.shadowMap.enabled=!software;
@@ -17,9 +17,10 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  scene.background=new T.Color(0x283949);
  scene.fog=new T.FogExp2(0x273136,.033);
  eye.position.set(pose.x,1.67,pose.z);
+ let painted=false;
  const cube=new T.BoxGeometry(),loader=new T.TextureLoader();
  function texture(file:string,x:number,y:number){
-  const t=loader.load("/art/scavenging/materials/"+file+".webp");
+  const t=loader.load("/art/scavenging/materials/"+file+".webp",()=>{painted=false;});
   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(x,y);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
  }
  const brick=new T.MeshStandardMaterial({map:texture("warehouse-brick",5,2),color:0xb69b87});
@@ -235,7 +236,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
  const free=(x:number,z:number)=>Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
- let painted=false;
+ 
  const step=new T.Vector3(),axis=new T.Vector3(0,1,0);
  renderer.setAnimationLoop(()=>{
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
