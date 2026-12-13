@@ -36,6 +36,16 @@ test("Only a ready warehouse opens its private interior",async({page,request})=>
  await panel.getByRole("button",{name:"Close"}).click();
  await expect(panel).toBeHidden();
  await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000001");
+ await page.keyboard.down("w");
+ await page.keyboard.down("a");
+ try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:20000});}
+ finally{await page.keyboard.up("a");await page.keyboard.up("w");}
+ await page.keyboard.press("e");
+ const storage=page.getByRole("dialog",{name:"Storage",exact:true});
+ await expect(storage.getByText("On the shelves")).toBeVisible();
+ await storage.getByRole("button",{name:"Back to warehouse"}).click();
+ await expect(storage).toBeHidden();
+ await expect(page.locator(".wh-room canvas")).toBeVisible();
  for(const id of ["cccccccc-6000-4000-8000-000000000002","unknown"]){
   await page.goto("/warehouses?enter="+id);
   await expect(page.locator(".wh-room")).toHaveCount(0);
