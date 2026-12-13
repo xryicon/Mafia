@@ -16,3 +16,40 @@
 .casino button:hover{filter:brightness(1.25)}
 .casino>p,.casino details{padding:10px;background:#091917}
 @media(max-width:650px){.casino{padding:8px}.casino footer p{flex-basis:100%}.casino footer{gap:6px;padding:10px}.casino button{flex:1;padding:6px}.casino header{gap:4px}.casino header span{font-size:11px}}
+.casino section{background:#102a1a url(/art/casino.png) center/100% 100% no-repeat;grid-template-rows:40% 24% 36%}
+.casino .seat,.casino .community{position:relative}
+.casino .seat:first-of-type{transform:none}
+.casino strong{border-radius:24px;padding:4px 17px;background:linear-gradient(#221e18,#100f0d);box-shadow:0 3px 8px #0007;font-size:14px;letter-spacing:.5px}
+.casino h2{color:#daca8e66;letter-spacing:6px;transform:rotateX(28deg);font-size:clamp(14px,3vw,32px)}
+.poker-cards{perspective:700px}
+.poker-cards span{position:relative;background:linear-gradient(125deg,#fff,#eee8db);border:1px solid #eee6d0;box-shadow:1px 3px 2px #0007,4px 10px 16px #0005,inset 0 0 3px #a1896544;display:flex;flex-direction:column;align-items:flex-start;padding:3px 5px;font:bold clamp(14px,2vw,21px)/1 Georgia;transform:rotateX(18deg);animation:deal-card .26s ease-out}
+.poker-cards span:not(.back):after{content:attr(data-value);position:absolute;bottom:3px;right:5px;transform:rotate(180deg)}
+.poker-cards span b{align-self:center;font-size:clamp(22px,3.8vw,38px)}
+.poker-cards .back{align-items:center;justify-content:center;border:4px solid #ede5d4;background:repeating-linear-gradient(45deg,#0000 0 4px,#cdaf8244 4px 5px),repeating-linear-gradient(-45deg,#601819 0 4px,#bc7758 4px 5px);box-shadow:0 5px 9px #0008,inset 0 0 0 2px #621917,inset 0 0 0 3px #dcaf72}
+.seat .poker-cards span:first-child{transform:rotate(-9deg) translateX(6px)}
+.seat .poker-cards span:last-child{transform:rotate(8deg) translateX(-6px)}
+.seat .poker-cards{margin:10px auto}
+.seat:not(.player) .poker-cards{transform:scale(.78)}
+.player .poker-cards span{width:clamp(52px,7vw,72px)}
+.casino .community strong{font-size:13px}
+.casino footer{background:linear-gradient(120deg,#171815,#0b1614)}
+.casino footer button{border-radius:5px;min-width:80px}
+.casino footer button:last-child{background:linear-gradient(#f7da99,#c69444)}
+@media(max-width:650px){.casino section{background-size:auto 100%}.casino .community .poker-cards span{width:8.5vw;padding:2px}.casino h2{letter-spacing:2px}.casino footer button{min-width:0}}
+@keyframes deal-card{from{opacity:0;translate:0 -16px}}
+@media(prefers-reduced-motion:reduce){.poker-cards span{animation:none}}
+.casino .poker-cards span:not(.back){position:relative;font-size:clamp(14px,1.35vw,19px)}
+.casino .poker-cards span b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,2.1vw,30px)}
+.casino .seat .poker-cards span:last-child{transform:rotate(8deg) translateX(-3px)}
+@media(max-width:650px){.casino .community .poker-cards span:not(.back):after{display:none}.casino .community .poker-cards span b{top:65%}.casino .community .poker-cards span:not(.back){font-size:14px}.casino header{justify-content:space-between}}
+.casino .poker-cards span:not(.back){justify-content:flex-start}
+.casino .poker-cards span:not(.back){padding:0;background:linear-gradient(115deg,#e1dccd,#fffef7 42%,#eee9db);border-radius:5px;border:1px solid #d6cebc;box-shadow:0 1px #958771,1px 3px 3px #0008,4px 8px 13px #0006;container-type:inline-size}
+.casino .poker-cards span:not(.back):after{display:none}
+.poker-cards svg{width:100%;height:100%;position:absolute;inset:0;font-family:Georgia,serif}
+.poker-cards i{position:absolute;top:3%;left:2%;font: bold 23cqw/.94 Georgia;text-align:center;letter-spacing:-.08em}
+.poker-cards i:last-child{inset:auto 2% 3% auto;transform:rotate(180deg)}
+.poker-cards em{display:block;font:normal 19cqw/1 Georgia}
+.casino .poker-cards .back{outline:1px solid #25180b44;text-shadow:0 1px 3px black;background:repeating-conic-gradient(from 45deg,#67131b 0 25%,#963e37 0 50%) 0 0/6px 6px}
+.casino .player .poker-cards span:first-child{transform:rotate(-8deg)}
+@media(max-width:650px){.casino .community .poker-cards span:not(.back){width:9.6vw}.community .poker-cards{gap:3px}.community .poker-cards i{font-size:30cqw;background:#f9f6ec;border-radius:2px;z-index:1}.community .poker-cards i:last-child{display:none}}
+.casino .poker-cards svg text{font-weight:400}.casino .poker-cards svg{transform:scale(.88,.96)}
