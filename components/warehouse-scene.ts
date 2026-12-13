@@ -3,11 +3,13 @@ import type {Store} from "@/lib/inventory";
 
 export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number}){
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
+ const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
+ const software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
  const mobile=matchMedia("(pointer:coarse)").matches;
- renderer.setPixelRatio(Math.min(mobile?1.4:2,window.devicePixelRatio));
+ renderer.setPixelRatio(software?.5:Math.min(mobile?1.4:2,window.devicePixelRatio));
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.18;
- renderer.shadowMap.enabled=true;
+ renderer.shadowMap.enabled=!software;
  renderer.shadowMap.type=T.PCFShadowMap;
  renderer.shadowMap.autoUpdate=false;
  renderer.shadowMap.needsUpdate=true;
@@ -86,7 +88,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
    box(side*7.7,1.36,z+2,.48,.15,3.7,wood);
   }
  }
- scene.add(new T.HemisphereLight(0xb4cce1,0x645043,.85));
+ scene.add(new T.HemisphereLight(0xb4cce1,0x645043,software?1.5:.85));
  for(let z=-10;z<=10;z+=4){
   box(0,5.75,z,16,.32,.32,wood);
   box(0,7,z,.2,2.45,.22,iron);
@@ -97,7 +99,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
    box(x,4.37,z,.55,.09,.55,glow);
   }
   const lamp=new T.PointLight(0xffb665,86,11,2);
-  lamp.position.set(z%8===-2||z%8===6?-3:3,4,z);scene.add(lamp);
+  lamp.position.set(z%8===-2||z%8===6?-3:3,4,z);if(!software||Math.abs(z)===2)scene.add(lamp);
   if(z===2){
    lamp.castShadow=true;lamp.shadow.mapSize.setScalar(mobile?256:512);
    lamp.shadow.normalBias=.035;lamp.shadow.bias=-.0003;lamp.shadow.radius=3;
@@ -204,7 +206,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   matrices.forEach((v,i)=>mesh.setMatrixAt(i,v));scene.add(mesh);
  }
  const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight||1;eye.aspect=w/h;eye.updateProjectionMatrix();renderer.setSize(w,h,false);};
- const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
+ const observer=new ResizeObserver(()=>{resize();painted=false;});observer.observe(canvas);resize();
  let look=pose.yaw,tilt=pose.pitch,yaw=look,pitch=tilt,x=0,y=0,last=performance.now(),label="";
  const capture=()=>{
   if(document.pointerLockElement||!canvas.requestPointerLock)return;
@@ -212,7 +214,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  };
  canvas.onpointerdown=e=>{
   if(e.pointerType==="mouse")capture();
-  canvas.setPointerCapture(e.pointerId);x=e.clientX;y=e.clientY;
+  if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId);x=e.clientX;y=e.clientY;
  };
  canvas.onpointermove=e=>{
   if(document.pointerLockElement===canvas)return;
@@ -233,10 +235,13 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
  const free=(x:number,z:number)=>Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(s.station_space&&x>4.7&&Math.abs(z)<2.35);
+ let painted=false;
  const step=new T.Vector3(),axis=new T.Vector3(0,1,0);
  renderer.setAnimationLoop(()=>{
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
-  if(document.querySelector("dialog[open]"))keys.clear();
+  if(document.querySelector("dialog[open]")||document.hidden){keys.clear();return;}
+  if(software&&painted&&!keys.size&&Math.abs(look-yaw)+Math.abs(tilt-pitch)<.0001)return;
+  painted=true;
   look=T.MathUtils.damp(look,yaw,26,dt);tilt=T.MathUtils.damp(tilt,pitch,26,dt);
   eye.rotation.set(tilt,look,0,"YXZ");
   step.set(held("d","arrowright")-held("a","arrowleft"),0,held("s","arrowdown")-held("w","arrowup")).normalize().applyAxisAngle(axis,look).multiplyScalar(dt*4);

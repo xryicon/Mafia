@@ -26,6 +26,8 @@ test("Only a ready warehouse opens its private interior",async({page,request})=>
  await page.goto("/warehouses");
  const door=page.getByRole("link",{name:"Enter warehouse"});
  await expect(door).toHaveCount(1);
+ test.setTimeout(90000);
+ await page.setViewportSize({width:840,height:640});
  await door.click();
  await expect(page.locator(".wh-room canvas")).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
