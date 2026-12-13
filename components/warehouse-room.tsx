@@ -9,7 +9,7 @@ const RoomPanel=dynamic(()=>import("./warehouse-panel"));
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
-export function WarehouseRoom({store,count}:{store:Store;count?:number}){
+export function WarehouseRoom({store}:{store:Store}){
  const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
  const [message,setMessage]=useState("Opening the loading doors…");
@@ -61,7 +61,6 @@ export function WarehouseRoom({store,count}:{store:Store;count?:number}){
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer><small>{locked?"WASD to walk · E to interact · Esc releases mouse":"Click scene to capture mouse · WASD to walk"}</small><a href={storage}>Storage · {store.used} / {store.capacity}</a>
    {store.station_space?<a href={craft}>Crafting station</a>:<StationInstall store={store}/>}
-   {garage&&<button onClick={()=>useObject("Vehicle bays")}>Vehicle bays · {count??"Refresh"}</button>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
  </main>{panel&&<RoomPanel garage={garage} building={store.id} name={panel} close={()=>{setPanel("");router.refresh();}}/>}</>;

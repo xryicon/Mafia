@@ -43,10 +43,6 @@
 .wh-sheet .cf-bench{width:100%;min-width:0}
 @media(max-width:620px){.wh-shelves{grid-template-columns:1fr}.wh-title{font-size:17px}.wh-title button{font-size:14px}}
 
-.wh-sheet .garage-vehicles{padding:18px;background:#0b1417;color:#efdfc3}
-.wh-sheet .garage-vehicles header,.wh-sheet .garage-vehicles article{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid #826340;padding:12px 0}
-.wh-sheet .garage-vehicles h3,.wh-sheet .garage-vehicles article div{margin-right:auto}
-.wh-sheet .garage-vehicles button,.wh-sheet .garage-vehicles a{color:#efc289;border:1px solid #84623e;background:#111917;padding:10px}
 .wh-garage footer{flex-wrap:wrap}
 @media(max-width:1050px){.wh-garage footer small{display:none}}
 @media(max-width:480px){.wh-garage aside{bottom:calc(4% + 118px)}}

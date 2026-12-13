@@ -54,7 +54,7 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  }
 });
 
-test("Garage entry opens smaller storage and keeps the vehicle register available",async({page,request})=>{
+test("Garage entry opens smaller storage without vehicle or chop shop controls",async({page,request})=>{
  test.setTimeout(90000);
  await page.setViewportSize({width:840,height:640});
  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
@@ -71,10 +71,7 @@ test("Garage entry opens smaller storage and keeps the vehicle register availabl
  const shelves=page.getByRole("dialog",{name:"Storage",exact:true});
  await expect(shelves.getByText("On the shelves")).toBeVisible();
  await shelves.getByRole("button",{name:"Back to garage"}).click();
- await page.locator(".wh-room footer").getByRole("button",{name:/Vehicle bays/}).click();
- const register=page.getByRole("dialog",{name:"Vehicle bays"});
- await expect(register).toContainText("No vehicles stored in this garage");
- await register.getByRole("button",{name:"Back to garage"}).click();
- await expect(register).toBeHidden();
+ await expect(page.locator(".wh-garage")).not.toContainText(/Vehicle bays|Chop shop/i);
+ await expect(page.locator('.wh-garage a[href="/chop-shop"]')).toHaveCount(0);
  await expect(page.locator(".wh-garage canvas")).toBeVisible();
 });
