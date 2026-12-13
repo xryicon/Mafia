@@ -10,6 +10,7 @@ const actions=[
  {id:"refineries",label:"Refineries",icon:"production",href:"/refineries"},
  {id:"production",label:"Production",icon:"tools",dialog:"production"},
  {id:"jobs",label:"Find a Job",icon:"briefcase",dialog:"jobs"},
+ {id:"casino",label:"Casino",icon:"bank",href:"/casino"},
  {id:"inventory",label:"Inventory",icon:"inventory",href:"/inventory"},
  {id:"warehouses",label:"Warehouses",icon:"inventory",href:"/warehouses"},
  {id:"market",label:"Market",icon:"trade",href:"/market"},
@@ -19,7 +20,7 @@ const actions=[
  {id:"skills",label:"Skills",icon:"respect",href:"/skills"},
  {id:"crafting",label:"Crafting",icon:"tools",href:"/crafting"},
 ] as const;
-const defaults=actions.slice(0,7).map(a=>a.id as string);
+const defaults=actions.slice(0,8).map(a=>a.id as string);
 export function DashboardQuickActions({playerId,onAction}:{playerId:string;onAction:(action:"jobs"|"production")=>void}){
  const key="blackwater:quick-actions:v1:"+playerId;
  const [selected,setSelected]=useState(defaults),[draft,setDraft]=useState(defaults),[editing,setEditing]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState("");

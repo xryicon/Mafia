@@ -1,0 +1,18 @@
+.casino{max-width:1080px;margin:auto;padding:20px;color:#e5deca;line-height:1.55}
+.casino header,.casino footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#091c19;padding:14px 20px;border:1px solid #695838}
+.casino h1,.casino h2{color:#e5c486;font-family:Georgia,serif;margin:0}
+.casino header span,.casino a,.casino summary{color:#d7b572;font-size:14px;cursor:pointer}
+.casino section{height:clamp(470px,57vw,610px);position:relative;isolation:isolate;text-align:center;display:grid;grid-template-rows:35% 30% 35%;align-items:center;background:radial-gradient(ellipse,#12503d,#081713);overflow:hidden}
+.poker-room{position:absolute;inset:0;z-index:-1}
+.casino strong,.casino small{display:block;width:max-content;margin:auto;background:#061714ed;color:#ffe2ab;border:1px solid #886d42;padding:3px 12px;border-radius:6px}
+.casino small{font-size:13px;border:0}
+.poker-cards{display:flex;justify-content:center;gap:6px;margin:6px auto}
+.poker-cards span{width:clamp(39px,10vw,62px);aspect-ratio: .72;background:#fff7e2;border-radius:5px;font:bold clamp(18px,4vw,25px) Georgia;box-shadow:0 4px 9px #0008;display:grid;place-content:center}
+.poker-cards .back{background:repeating-linear-gradient(45deg,#472121,#472121 4px,#71332c 4px,#71332c 6px);border:3px double #e1c383;font-size:15px;color:#eac484}
+.casino h2{font-size:clamp(16px,3vw,26px);letter-spacing:3px;opacity:.72;padding:14px 0}
+.casino footer p{flex:1;margin:0}
+.casino button{background:#163930;border:1px solid #af925b;color:#ffe5ac;min-height:44px;padding:8px 18px;font-weight:bold;cursor:pointer}
+.casino button:last-child{background:#e2bf7b;color:#162721}
+.casino button:hover{filter:brightness(1.25)}
+.casino>p,.casino details{padding:10px;background:#091917}
+@media(max-width:650px){.casino{padding:8px}.casino footer p{flex-basis:100%}.casino footer{gap:6px;padding:10px}.casino button{flex:1;padding:6px}.casino header{gap:4px}.casino header span{font-size:11px}}
