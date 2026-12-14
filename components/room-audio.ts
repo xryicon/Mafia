@@ -1,0 +1,87 @@
+import { STREET_AUDIO } from "@/lib/street-audio";
+
+export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
+ const room = canvas.closest("main")!;
+ const control = room.querySelector<HTMLButtonElement>(".wh-sound")!;
+ let context: AudioContext | undefined;
+ let steps: GainNode | undefined;
+ let moving = false;
+ let muted = false;
+ try { muted = localStorage.getItem("room-muted") === "1"; } catch {}
+ const clips: HTMLAudioElement[] = [];
+ function loop(ctx: AudioContext, url: string, volume: number) {
+  const clip = new Audio(url);
+  clips.push(clip);
+  clip.loop = true;
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  ctx.createMediaElementSource(clip).connect(gain);
+  return gain;
+ }
+ function init() {
+  const ctx = context = new AudioContext();
+  const harbor = loop(ctx, STREET_AUDIO.ambience, garage ? .14 : .22);
+  const wall = ctx.createBiquadFilter();
+  wall.type = "lowpass";
+  wall.frequency.value = garage ? 1050 : 2400;
+  harbor.connect(wall).connect(ctx.destination);
+  steps = loop(ctx, STREET_AUDIO.footsteps, 0);
+  steps.connect(ctx.destination);
+  const echo = ctx.createDelay(), decay = ctx.createGain();
+  echo.delayTime.value = garage ? .038 : .128;
+  decay.gain.value = garage ? .13 : .31;
+  steps.connect(echo).connect(decay).connect(ctx.destination);
+  decay.connect(echo);
+ }
+ function move(active: boolean) {
+  if (moving === active) return;
+  moving = active;
+  if (steps && context) steps.gain.setTargetAtTime(active ? .26 : 0, context.currentTime, .018);
+ }
+ function pause() {
+  move(false);
+  clips.forEach(clip => clip.pause());
+  void context?.suspend().catch(()=>{});
+ }
+ function resume() {
+  if (muted || document.hidden || !window.AudioContext) return;
+  try {
+   if (!context) init();
+   if (context?.state !== "running") void context?.resume().catch(()=>{});
+   for (const clip of clips) if (clip.paused) void clip.play().catch(()=>{});
+  } catch { pause(); }
+ }
+ function label() {
+  control.textContent = muted ? "Sound off" : "Sound on";
+  control.setAttribute("aria-pressed", String(!muted));
+ }
+ function toggle() {
+  muted = !muted;
+  try { localStorage.setItem("room-muted", muted ? "1" : "0"); } catch {}
+  label();
+  if (muted) pause(); else resume();
+ }
+ const visibility = () => document.hidden ? pause() : resume();
+ const gesture = (e: Event) => { if (e.target !== control) resume(); };
+ label();
+ control.addEventListener("click", toggle);
+ room.addEventListener("pointerdown", gesture);
+ window.addEventListener("keydown", gesture);
+ window.addEventListener("blur", pause);
+ window.addEventListener("focus", resume);
+ document.addEventListener("visibilitychange", visibility);
+ if (navigator.userActivation?.hasBeenActive) resume();
+ return {
+  update: (active: boolean) => move(active && !muted && !document.hidden),
+  dispose() {
+   control.removeEventListener("click", toggle);
+   room.removeEventListener("pointerdown", gesture);
+   window.removeEventListener("keydown", gesture);
+   window.removeEventListener("blur", pause);
+   window.removeEventListener("focus", resume);
+   document.removeEventListener("visibilitychange", visibility);
+   for (const clip of clips) { clip.pause(); clip.removeAttribute("src"); clip.load(); }
+   void context?.close().catch(()=>{});
+  }
+ };
+}

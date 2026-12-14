@@ -10,12 +10,11 @@ import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
 export function WarehouseRoom({store}:{store:Store}){
- const [walking,setWalking]=useState(false);
  const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
  const [message,setMessage]=useState("Opening the loading doors…");
  const [near,setNear]=useState("");
- const pose=useRef({x:0,z:garage?2.45:7,yaw:0,pitch:0});
+ const pose=useRef({x:0,z:garage?2.73:8.55,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
  const keys=useRef(new Set<string>());
@@ -27,7 +26,6 @@ export function WarehouseRoom({store}:{store:Store}){
   setPanel(name);
  }
  useEffect(()=>{
-  if(!walking)return;
   const sync=()=>setLocked(document.pointerLockElement===ref.current);
   const action=(e:KeyboardEvent)=>{
    if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
@@ -35,15 +33,16 @@ export function WarehouseRoom({store}:{store:Store}){
   };
   document.addEventListener("pointerlockchange",sync);window.addEventListener("keydown",action);
   return ()=>{document.removeEventListener("pointerlockchange",sync);window.removeEventListener("keydown",action);};
- },[near,panel,walking]);
+ },[near,panel]);
  useEffect(()=>{
   let disposed=false,stop:(()=>void)|undefined;
   const input=keys.current;
-  if(walking)import("./warehouse-scene").then(({startRoom})=>{
+  import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
+   const building=await loadInterior(garage,Math.ceil(12*store.used/Math.max(1,store.capacity)));
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building);
    setMessage("");
-  }).catch(()=>{if(!disposed)setMessage("3D unavailable. You can still manage this property below.");});
+  }).catch(()=>{if(!disposed)setMessage("3D could not start. Enable WebGL and reload, or use the controls below.");});
   const check=()=>{
    if(store.lease&&Date.parse(store.lease.ends_at)<=Date.now())location.replace("/warehouses");
   };
@@ -51,23 +50,17 @@ export function WarehouseRoom({store}:{store:Store}){
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload();};
   window.addEventListener("pageshow",restore);
   return ()=>{disposed=true;clearInterval(timer);window.removeEventListener("pageshow",restore);stop?.();input.clear();};
- },[store,walking]);
+ },[store]);
  const storage="/inventory?building="+store.id,craft="/crafting?building="+store.id;
- return <><main className={"wh-room"+(garage?" wh-garage":"")+(walking?"":" wh-still")}>
-  {walking?<canvas ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk."}/>:<div className="wh-art">
-   <button aria-label="Open storage" onClick={()=>useObject("Storage")}/>
-   <button aria-label="Use workbench" onClick={()=>useObject(store.station_space?"Workbench":"Install station")}/>
-   {!garage&&<button aria-label="Exit warehouse" onClick={()=>useObject("Exit")}/>}
-  </div>}
-  <header><div><small>{store.district} · {store.lease?"Leased":"Owned"}</small><h1>{garage?"Garage storage":store.name} · {store.code}</h1></div><a href="/warehouses">Exit ↗</a></header>
-  {walking&&message&&<p role="status">{message}</p>}
+ return <><main className={"wh-room"+(garage?" wh-garage":"")}>
+  <canvas ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk."}/>
+  <header><div><small>{store.district} · {store.lease?"Leased":"Owned"}</small><h1>{garage?"Garage storage":store.name} · {store.code}</h1></div><button className="wh-sound" aria-label="Room sound">Sound on</button><a href="/warehouses">Exit ↗</a></header>
+  {message&&<p role="status">{message}</p>}
   {near&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}
-  {walking&&<aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
-   <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>}
-  <footer><button className="wh-mode" onClick={()=>{
-   setNear("");setLocked(false);setMessage("Opening the loading doors…");setWalking(!walking);
-  }}>{walking?"Overview":"Walk in 3D"}</button>{walking&&<small>{locked?"WASD to walk · E to interact · Esc releases mouse":"Click scene to capture mouse · WASD to walk"}</small>}<a href={storage}>Storage · {store.used} / {store.capacity}</a>
+  <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
+   <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
+  <footer><small>{locked?"WASD to walk · E to interact · Esc releases mouse":"Click scene to capture mouse · WASD to walk"}</small><a href={storage}>Storage · {store.used} / {store.capacity}</a>
    {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={store}/>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
