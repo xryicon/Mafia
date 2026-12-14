@@ -15,7 +15,7 @@ import {telegramFee} from "@/lib/telegrams";
 import {PlayerAvatar} from "@/components/player-avatar";
 import {GameIcon} from "./game-icon";
 import {CommodityArtwork} from "@/components/commodity-artwork";
-import {PanMap} from "./district-map";
+import {HarborWater} from "./harbor-water";
 import {PlayerVitalBars} from "./player-vital-bars";
 
 function Panel({title,action,children,className=""}:{title:string;action?:ReactNode;children:ReactNode;className?:string}){
@@ -51,16 +51,21 @@ function Atlas({districts,selected}:{districts:District[];selected:string}){
  const router=useRouter();
  const extra=districts.filter(d=>!atlasAreas.some(a=>a.slug===d.slug));
  return <section className="command-atlas" aria-label="City overview">
-  <div className="command-atlas-title"><h1>BLACKWATER</h1><p>A CITY OF OPPORTUNITY</p></div>
-  <span className="command-atlas-motto">CONTROL TERRITORY. BUILD EMPIRES. LEAVE A LEGACY.</span>
-  <PanMap label="Blackwater command map" background="/art/command-city.jpg" height={560} focus={atlasAreas.find(a=>a.slug===selected)?.label} instruction="Drag to explore · Select a district">
-   {atlasAreas.map(area=>{const d=districts.find(d=>d.slug===area.slug),active=d?.slug===selected;return <g key={area.slug} className={"command-zone"+(active?" selected":"")+(d?"":" unopened")} style={{"--zone-color":area.color} as CSSProperties} role={d?"button":undefined} tabIndex={d?0:undefined} aria-label={d?"Select "+d.name:undefined} aria-pressed={d?active:undefined} onClick={()=>d&&router.push("/districts/"+d.slug)} onKeyDown={e=>{if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();router.push("/districts/"+d.slug);}}}>
+  <HarborWater/>
+  <svg className="atlas-fixed" viewBox="0 0 1200 560" aria-label="Blackwater command map" role="group">
+   <image href="/art/atlas-forest.png" x="293" y="49" width="216" height="82" preserveAspectRatio="none" pointerEvents="none"/>
+   <g className="command-zone forest" role="link" aria-label="Forest · Woodcutting" tabIndex={0} onClick={()=>router.push("/woodcutting")} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/woodcutting");}}}>
+    <title>Forest · Woodcutting</title>
+    <polygon points="296,64 374,38 482,69 514,124 379,142 308,115"/>
+    <text x="400" y="101" textAnchor="middle">Forest</text>
+   </g>
+   {atlasAreas.map(area=>{const d=districts.find(d=>d.slug===area.slug),active=d?.slug===selected;return <g key={area.slug} className={"command-zone"+(active?" selected":"")+(d?"":" unopened")} style={{"--zone-color":area.color} as CSSProperties} role={d?"button":undefined} tabIndex={d?0:undefined} aria-label={d?"Select "+d.name:undefined} aria-current={active?"location":undefined} aria-pressed={d?active:undefined} onClick={()=>d&&router.push("/districts/"+d.slug)} onKeyDown={e=>{if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();router.push("/districts/"+d.slug);}}}>
     <title>{d?d.name+" · "+(d.runtime_status??d.status):area.name+" · Unopened district"}</title><polygon points={points(area.polygon)}/>
-    <foreignObject x={area.label[0]-140} y={area.label[1]-53} width="280" height="95" className="command-zone-label"><div><GameIcon name={area.icon} size={30}/><strong>{d?.name??area.name}</strong><span>{d?(d.industries.slice(0,3).join(" · ")||area.subtitle):"Unopened district"}</span></div></foreignObject>
+    <text x={area.label[0]} y={area.label[1]} textAnchor="middle">{d?.name??area.name}</text>
+    {active&&<text className="atlas-here" x={area.label[0]} y={area.label[1]+24} textAnchor="middle">You are here</text>}
    </g>;})}
-   {extra.map(d=>{const polygon=d.city_polygon.map(([x,y])=>[x,y*560/800] as [number,number]),[x,y]=centroid(polygon);return <g key={d.id} className={"command-zone"+(selected===d.slug?" selected":"")} style={{"--zone-color":"#bda16e"} as CSSProperties} role="button" tabIndex={0} aria-label={"Select "+d.name} aria-pressed={selected===d.slug} onClick={()=>router.push("/districts/"+d.slug)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/districts/"+d.slug);}}}><polygon points={points(polygon)}/><text x={x} y={y} textAnchor="middle">{d.name}</text></g>;})}
-  </PanMap>
-  <div className="command-atlas-signature">BLACKWATER <span>COMMERCE FUELS AMBITION</span></div>
+   {extra.map(d=>{const polygon=d.city_polygon.map(([x,y])=>[x,y*560/800] as [number,number]),[x,y]=centroid(polygon);return <g key={d.id} className={"command-zone"+(selected===d.slug?" selected":"")} style={{"--zone-color":"#bda16e"} as CSSProperties} role="button" tabIndex={0} aria-label={"Select "+d.name} aria-current={selected===d.slug?"location":undefined} aria-pressed={selected===d.slug} onClick={()=>router.push("/districts/"+d.slug)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/districts/"+d.slug);}}}><polygon points={points(polygon)}/><text x={x} y={y} textAnchor="middle">{d.name}</text></g>;})}
+  </svg>
  </section>;
 }
 

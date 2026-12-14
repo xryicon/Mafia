@@ -76,12 +76,6 @@
 .command-dashboard .command-price-pagination { flex-wrap:wrap; }
 .command-price-pagination button { min-height:44px; font-size:13px; padding:8px 10px; }
 .command-price-pagination>span { font-size:12px; }
-.command-atlas-motto { display:none; }
-.command-atlas .map-zoom button { width:40px; min-height:38px; height:38px; }
-.command-atlas .map-zoom button:last-child { font-size:12px; min-height:32px; }
-.command-atlas .map-instruction { font-size:12px; }
-.command-zone-label strong { font-size:19px; letter-spacing:.7px; }
-.command-zone-label span { font-size:16px; }
 
 /* Exchange: recognizable goods, legible prices and complete offer details. */
 .market-workspace { font-size:15px; }
@@ -213,11 +207,7 @@
  .command-dashboard .command-dossier>img { height:185px; }
  .command-dashboard .command-player { display:flex; flex-direction:column; }
  .command-dashboard .command-portrait { height:auto; max-height:290px; aspect-ratio:1.5; }
- .command-atlas-title { top:13px; left:12px; }
- .command-atlas-title h1 { font-size:23px; letter-spacing:2px; }
- .command-atlas-title p { font-size:12px; letter-spacing:1px; }
- .command-atlas .map-zoom { top:64px; right:10px; }
- .command-atlas .map-instruction { max-width:65%; }
+
  .market-masthead { flex-direction:column; align-items:stretch; }
  .market-masthead-right { max-width:none; text-align:left; }
  .market-masthead-right p { font-size:14px; }
