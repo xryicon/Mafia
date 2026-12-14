@@ -4,6 +4,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 export type Pose = {x:number;y:number;long:boolean;reload:number;shotAge:number};
 
 export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal:AbortSignal){
+ // Software rendering can stall input for an entire timed round.
+ const context=canvas.getContext("webgl2",{
+  alpha:true,antialias:true,powerPreference:"low-power",failIfMajorPerformanceCaveat:true
+ });
+ if(!context)return;
+ const info=context.getExtension("WEBGL_debug_renderer_info");
+ if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL)))return;
  const loader=new GLTFLoader();
  const [{scene:model,animations},{scene:hall}]=await Promise.all([
   loader.loadAsync("/art/range-props.glb"),loader.loadAsync("/art/range-interior.glb")
@@ -27,7 +34,7 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
   action.clampWhenFinished=true;
   action.play();
  }
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
+ const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,powerPreference:"low-power"});
  // Reuse a single grain texture for brushed surfaces and glove creases.
  const pixels=new Uint8Array(256*256*4);
  let seed=127;
