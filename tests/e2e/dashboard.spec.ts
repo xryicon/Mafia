@@ -11,12 +11,16 @@ test.beforeEach(async({context,request})=>{
 });
 test("command dashboard uses real game actions and district destinations",async({page})=>{
  await page.setViewportSize({width:1672,height:941});await page.goto("/dashboard");
- await expect(page.getByRole("heading",{name:"BLACKWATER",exact:true})).toBeVisible();
+ await expect(page.getByRole("group",{name:"Blackwater command map"})).toBeVisible();
  await expect(page.locator(".command-player-stats")).toContainText("$10,000");
  await expect(page.getByRole("button",{name:"Select The Waterfront",exact:true})).toHaveAttribute("aria-pressed","true");
- await page.getByRole("button",{name:"Zoom in",exact:true}).click();
- await expect(page.locator(".command-atlas svg.district-svg > g").first()).toHaveAttribute("transform",/1.25/);
- await page.getByRole("button",{name:"Fit map",exact:true}).click();
+ const map=page.locator(".command-atlas");
+ await expect(map.locator('[aria-current="location"]')).toHaveAccessibleName("Select The Waterfront");
+ await expect(map.getByText("You are here")).toHaveCount(1);
+ await expect(map.getByRole("button",{name:/Zoom|Fit map/})).toHaveCount(0);
+ await expect(map.locator(".atlas-water")).toBeAttached();
+ await expect(map.locator(".atlas-fixed")).toHaveAttribute("viewBox","0 0 1200 635");
+ await expect(map.getByRole("link",{name:/Forest/})).toBeVisible();
  await page.getByRole("link",{name:"View District",exact:true}).click();
  await expect(page).toHaveURL(/\/districts\/the-waterfront$/);
  await page.goto("/dashboard");await page.getByRole("button",{name:"Find a Job",exact:true}).click();
@@ -132,4 +136,11 @@ test("quick actions can be selected, reordered, saved and reset",async({page})=>
  await expect(quick.getByRole('link',{name:'Inventory',exact:true})).toHaveCount(0);
  await quick.getByRole('button',{name:'Find a Job',exact:true}).click();
  await expect(page.getByRole('dialog')).toContainText('Work the city');
+});
+
+test("The forest opens Woodcutting with motion disabled",async({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await page.goto("/dashboard");
+ await page.getByRole("link",{name:"Forest · Woodcutting"}).click();
+ await expect(page).toHaveURL(/\/woodcutting$/);
 });
