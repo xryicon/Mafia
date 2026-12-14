@@ -61,3 +61,20 @@
 @media(max-height:360px){.wh-room footer#wh-links{flex-direction:row;flex-wrap:wrap;max-width:95%}}
 
 .wh-room canvas:focus:not(:focus-visible){outline:none}
+
+.wh-arrival{position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:auto;background:linear-gradient(180deg,#03101682,#0510149c 26%,#040c0cee 90%),url(/art/waterfront/arrival.webp) center/cover,#060e10;color:#ead2a0;text-align:center}
+.wh-arrival:before{content:"";position:absolute;inset:clamp(10px,2vw,28px);border:1px solid #d5b47757;pointer-events:none}
+.wh-arrival-body{width:min(86vw,570px);padding:40px 0 82px;text-shadow:0 2px 12px #000}
+.wh-arrival svg{width:clamp(150px,22vw,226px);color:#e1bc7d;filter:drop-shadow(0 1px 5px #000)}
+.wh-arrival-mark,.wh-arrival-district,.wh-stage{font:12px Georgia,serif;text-transform:uppercase;letter-spacing:.24em}
+.wh-arrival-mark{margin:16px 0 12px;letter-spacing:.42em}
+.wh-arrival-place{font:clamp(32px,5vw,67px)/1.2 Georgia,serif;color:#fff0d4}
+.wh-arrival-place span{color:#bb9053}
+.wh-arrival-district{margin-top:10px;color:#cebfaa}
+.wh-meter,.wh-stage{width:min(100%,345px);margin:auto}
+.wh-meter{margin-top:clamp(25px,7vh,65px);height:2px;background:#d7b87d38}
+.wh-meter i{display:block;transform-origin:left;height:100%;background:#f5cf8b;box-shadow:0 0 11px #efb85e;transition:transform .28s}
+.wh-stage{display:flex;justify-content:space-between;margin-top:12px;font-size:11px;letter-spacing:.15em}
+.wh-room .wh-arrival a{position:absolute;bottom:max(4vh,24px);font:14px Georgia,serif;color:#dcc8a9;border:0;background:transparent;text-decoration:underline;text-underline-offset:5px}
+@media(max-height:460px){.wh-arrival svg,.wh-arrival:before{display:none}.wh-arrival-body{padding-top:10px}.wh-arrival-place{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.wh-meter i{transition:none}}

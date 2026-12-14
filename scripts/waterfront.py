@@ -26,12 +26,6 @@ def lathe(m,x,y,z,profile,axis='y',n=20):
  mesh(m,pts,faces)
 def rod(m,x,y,z,r,h,axis='y',n=12):
  lathe(m,x,y,z,[(-h/2,.0001),(-h/2,r*.92),(-h*.46,r),(h*.46,r),(h/2,r*.92),(h/2,.0001)],axis,n)
-def lamp(x,y,z,s=1):
- rod('black',x,(roof+y)/2,z,.015,roof-y)
- lathe('green',x,y,z,[(h*s,r*s) for h,r in [(0,.38),(.023,.405),(.044,.38),(.08,.27),(.17,.14),(.19,.12),(.25,.11),(.26,.06),(.34,.055)]],n=32)
- lathe('brass',x,y,z,[(0,.38*s),(.012,.413*s),(.024,.38*s)],n=32)
- rod('bulb',x,y+.006,z,.37*s,.02,n=32)
- lathe('bulb',x,y,z,[(-.09*s,.01),(-.07*s,.062*s),(-.03*s,.084*s),(.01,.08*s)])
 def crate(x,y,z,w):
  for j in range(5):box('oak' if j%2 else 'timber',x,y+w*(j+.5)*.16,z,w,w*.157,w)
  for s in (-1,1):
@@ -77,11 +71,7 @@ def room(g):
     for j in range(6):
      t=1-j/6
      box('steel',s*(.55+1.23*j),6+t*.93,z,.084,2.1*t,.11,a=(-1)**j*.48)
-  if not g:
-   for x in (-3.15,3.15):lamp(x,4.35,z,1.24)
  if g:
-  for z in (-1.25,1.98):lamp(0,3.04,z,.89)
-  for i in range(19):box('steel',0,.085+i*.17,3.91,4.45,.164,.1)
   begin_proxy()
   for x in [-2.4,-1.2,0,1.2,2.4]:
    box('black',x,1.42,-3,.083,2.84,.084)
@@ -117,15 +107,6 @@ def room(g):
   box('timber',2.97,1.84,-.43,.09,1.16,2.83)
   end_proxy()
  else:
-  for s in (-1,1):
-   for j in range(22):box('oak' if j%3 else 'timber',(j-10.5)*.282,2.13,s*11.83,.278,4.26,.15)
-   for y in (.22,2.1,4.08):
-    box('black',0,y,s*11.71,6.29,.116,.11)
-    for j in range(-7,8):rod('brass',j*.42,y,s*11.64,.027,.039,'z',8)
-   for side in (-1,1):
-    box('timber',side*1.53,2.14,s*11.69,4.65,.165,.11,a=side*.919)
-    box('black',side*3.17,2.15,s*11.74,.19,4.36,.32)
-    rod('brass',side*.19,1.76,s*11.51,.039,.41)
   begin_proxy()
   for x in (-6.85,-5.17):
    for z in [-4.5,-2.25,0,2.25,4.5]:
@@ -230,6 +211,8 @@ def finish(g,proxies):
  for z in ([-1.25,1.98] if g else range(-11,12,4)):
   for x in ([0] if g else [-3.15,3.15]):light(x,2.85 if g else 4.1,z,105 if g else 215,(1,.48,.19),.19)
   light(-3.55 if g else 8.6,2.6 if g else 4,z,210 if g else 520,(.24,.57,1),.6)
+ for s in [-1,1]:
+  light(s*(2.63 if g else 4.25),2.28 if g else 3.13,-3.62 if g else -11.6,42 if g else 135,(1,.41,.13),.18)
  light(1.95 if g else 5,1.38,.29 if g else 3.57,36,(1,.54,.24),.15)
  b.ops.mesh.primitive_plane_add(size=2)
  plane=b.context.object;plane.scale=(3,4,1) if g else (8,12,1)

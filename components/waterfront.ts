@@ -1,3 +1,4 @@
+import {masonry} from "./room-masonry";
 import {harbor} from "./room-harbor";
 import {furnish} from "./workshop-fixtures";
 import type {Store} from "@/lib/inventory";
@@ -5,11 +6,24 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export async function loadInterior(store:Store){
+export async function loadInterior(store:Store,progress:(value:number)=>void){
  const garage=store.building_type==="garage";
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
- const [shell,library,fixtures,port]=await Promise.all([name,"dock-props","fixtures","harbor"].map(id=>loader.loadAsync("/art/waterfront/"+id+".glb")));
+ let loaded=0;
+ const models=[name,"dock-props","fixtures","harbor","masonry","doors"];
+ const [shell,library,fixtures,port,lights,doors]=await Promise.all(models.map(async id=>{
+  const result=await loader.loadAsync("/art/waterfront/"+id+".glb");
+  progress(++loaded/models.length*.75);
+  return result;
+ }));
+ for(const side of garage?[1]:[-1,1]){
+  const door=doors.scene.getObjectByName(garage?"RollerDoor":"FreightDoors")!.clone();
+  door.rotation.y=side>0?Math.PI:0;
+  door.position.z=side*(garage?4:12);
+  shell.scene.add(door);
+ }
+ masonry(shell.scene,lights.scene,garage);
  const occupied=furnish(shell.scene,fixtures.scene,store);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
@@ -37,8 +51,12 @@ export async function loadInterior(store:Store){
  return {building:shell.scene,port:port.scene};
 }
 
-export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,refresh:()=>void){
- const loader=new T.TextureLoader();
+export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,refresh:()=>void,progress:(value:number)=>void){
+ const manager=new T.LoadingManager();
+ let loaded=false;
+ manager.onProgress=(_,done,total)=>progress(.75+.23*done/total);
+ manager.onLoad=()=>{loaded=true;refresh();};
+ const loader=new T.TextureLoader(manager);
  const maps=new Map<string,T.Texture>();
  function map(path:string,color:boolean,tile=1){
   const key=path+tile;
@@ -65,7 +83,13 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
   if(m.name==="Bronze"||m.name==="Nickel"||m.name==="Enamel"){m.envMapIntensity=.74;return;}
   switch(m.name){
    case "bulb":m.emissiveIntensity=1.35;m.color.set(0x291809);break;
-   case "brick":finish(m,"brick");m.color.set(0xc4a894);m.roughness=1;m.roughnessMap=null;m.normalScale.setScalar(.52);break;
+   case "Shutter":case "Strap":case "Frame":case "OakDoor":
+    m.envMapIntensity=.095;m.roughness=Math.max(m.roughness,.67);m.bumpMap=m.map;m.bumpScale=.002;break;
+   case "brick":m.map=map("waterfront/mortar",true,4);m.color.set(0x73655a);m.roughness=1;break;
+   case "Clay":case "Kiln":m.bumpMap=m.map;m.bumpScale=.002;m.envMapIntensity=.06;break;
+   case "Aged":case "Shade":m.envMapIntensity=.62;break;
+   case "Opal":m.color.set(0x261205);m.emissiveIntensity=1.55;o.castShadow=false;break;
+   case "Reflector":m.color.set(0x241709);m.emissiveIntensity=.14;o.castShadow=false;break;
    case "oak":case "timber":finish(m,"oak");m.color.set(m.name==="oak"?0xcfa986:0x967356);m.roughness=.95;m.normalScale.setScalar(.7);break;
    case "steel":case "black":case "green":case "red":
     finish(m,"steel");m.color.multiplyScalar(2.4);m.roughness=.79;break;
@@ -81,7 +105,7 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  floor.lightMapIntensity=.8;
  const slab=new T.Mesh(new T.PlaneGeometry(garage?6:16,garage?8:24),floor);
  slab.rotation.x=-Math.PI/2;slab.receiveShadow=true;scene.add(slab);
- const sky=map("scavenging/materials/blackwater-harbor-panorama",true);
+
  for(const side of garage?[-1]:[-1,1]){
   const moon=new T.SpotLight(0x82bdff,garage?68:415,garage?9:22,.85,.67);
   moon.position.set(side*(garage?2.75:7.6),garage?2.6:5,garage?-.25:-2);
@@ -91,6 +115,6 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  fill.position.set(garage?1.48:-3.8,garage?2.15:3,garage?-1.4:2.7);scene.add(fill);
  scene.add(new T.HemisphereLight(0xc0d9ff,0x865334,.53));
  const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(garage?2.23:5.26,1.45,garage?.385:3.665);scene.add(desk);
- const tide=harbor(scene,port,garage,sky);
- return {floor,tide,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
+ const tide=harbor(scene,port,garage);
+ return {floor,tide,ready:()=>loaded,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
 }

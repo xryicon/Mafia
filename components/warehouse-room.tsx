@@ -13,7 +13,8 @@ export function WarehouseRoom({store}:{store:Store}){
  const [menu,setMenu]=useState(false);
  const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
- const [message,setMessage]=useState("Opening the loading doors…");
+ const [progress,setProgress]=useState(0);
+ const [failed,setFailed]=useState(false);
  const [near,setNear]=useState("");
  const pose=useRef({x:0,z:garage?2.73:8.55,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
@@ -40,12 +41,13 @@ export function WarehouseRoom({store}:{store:Store}){
  useEffect(()=>{
   let disposed=false,stop:(()=>void)|undefined;
   const input=keys.current;
+  const report=(value:number)=>{if(!disposed)setProgress(value);};
+  setProgress(0);setFailed(false);
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
-   const building=await loadInterior(store);
+   const building=await loadInterior(store,report);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building);
-   setMessage("");
-  }).catch(()=>{if(!disposed)setMessage("3D could not start. Enable WebGL and reload, or open the room menu.");});
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report);
+  }).catch(()=>{if(!disposed)setFailed(true);});
   const check=()=>{
    if(store.lease&&Date.parse(store.lease.ends_at)<=Date.now())location.replace("/warehouses");
   };
@@ -63,7 +65,22 @@ export function WarehouseRoom({store}:{store:Store}){
   <div id="wh-actions" data-open={menu}>
   <header><button className="wh-sound" aria-label="Room sound">Sound on</button><a href="/warehouses">Exit ↗</a></header>
   </div>
-  {message&&<p role="status">{message}</p>}
+  {progress<1&&!failed&&<section className="wh-arrival" role="status" aria-label="Loading property">
+   <div className="wh-arrival-body">
+    <svg viewBox="0 0 240 72" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+     <path d="M0 36h76m88 0h76M30 41h40m100 0h40M85 36l35-35 35 35-35 35z"/>
+     <circle cx="120" cy="36" r="24"/><circle cx="120" cy="24" r="3.5"/>
+     <path strokeWidth="2" d="M120 28v23m-9-19h18m-24 6q1 10 15 13 14-3 15-13m-33 6 3-6 6 4m18 0 6-4 3 6"/>
+    </svg>
+    <div className="wh-arrival-mark">Blackwater Mafia</div>
+    <div className="wh-arrival-place">{garage?"Garage":"Warehouse"} <span>·</span> {store.code}</div>
+    <div className="wh-arrival-district">{store.district}</div>
+    <div className="wh-meter"><i style={{transform:"scaleX("+progress+")"}}/></div>
+    <div className="wh-stage"><span>{progress<.75?"Loading waterfront":progress<.98?"Lighting the room":"Opening doors"}</span><span>{Math.round(progress*100)}%</span></div>
+   </div>
+   <a href="/warehouses">Back to properties</a>
+  </section>}
+  {failed&&<p role="alert">Couldn’t open this room. <button onClick={()=>location.reload()}>Retry</button></p>}
   {near&&!menu&&!panel&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}
   <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>

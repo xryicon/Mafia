@@ -1,7 +1,8 @@
+import {nightSky} from "./room-sky";
 import * as T from "three";
 
 // Local X follows the waterfront. Negative local Z points away from the building.
-export function harbor(scene:T.Scene,library:T.Group,garage:boolean,sky:T.Texture){
+export function harbor(scene:T.Scene,library:T.Group,garage:boolean){
  const cloud=document.createElement("canvas");
  cloud.width=cloud.height=96;
  const ctx=cloud.getContext("2d")!;
@@ -11,13 +12,12 @@ export function harbor(scene:T.Scene,library:T.Group,garage:boolean,sky:T.Textur
  const haze=new T.CanvasTexture(cloud);
  const movers:Array<(seconds:number)=>void>=[];
  const time={value:0};
+ nightSky(scene,time);
  for(const side of garage?[-1]:[-1,1]){
   const coast=new T.Group();
   coast.position.set(side*(garage?3:8),-.94,0);
   coast.rotation.y=-side*Math.PI/2;
   scene.add(coast);
-  const city=new T.Mesh(new T.PlaneGeometry(230,68),new T.MeshBasicMaterial({map:sky,color:0x9acfff,toneMapped:false,fog:false}));
-  city.position.set(0,5,-58);coast.add(city);
   function put(id:string,x:number,z:number,scale:number){
    const model=library.getObjectByName(id)!.clone();
    model.position.set(x,0,z);model.scale.setScalar(scale);coast.add(model);
@@ -45,8 +45,8 @@ export function harbor(scene:T.Scene,library:T.Group,garage:boolean,sky:T.Textur
    });
   }
   distant.rotation.y=Math.PI;
-  const water=new T.Mesh(new T.PlaneGeometry(210,60),new T.ShaderMaterial({
-   uniforms:{time,sky:{value:sky},vessel:{value:0},pier:{value:pierX}},
+  const water=new T.Mesh(new T.PlaneGeometry(320,148),new T.ShaderMaterial({
+   uniforms:{time,vessel:{value:0},pier:{value:pierX}},
    vertexShader:`
     varying vec3 local;
     varying vec3 world;
@@ -55,16 +55,15 @@ export function harbor(scene:T.Scene,library:T.Group,garage:boolean,sky:T.Textur
      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     }`,
    fragmentShader:`
-    uniform sampler2D sky;
+
     uniform float time,vessel,pier;
     varying vec3 local,world;
     void main(){
      vec2 q=local.xy;
-     float d=q.y+30.;
+     float d=q.y+74.;
      float wave=sin(q.x*3.+q.y*14.+time*2.)*.46+sin(q.y*13.-q.x*1.1-time)*.34+sin(q.x*6.+q.y*28.+time*3.)*.2;
      float view=abs(normalize(cameraPosition-world).y);
-     vec3 col=texture2D(sky,vec2(.5+q.x*.009+wave*.009,.386+view*.12+wave*.016),1.6).rgb;
-     col=mix(col*vec3(.53,.71,.96),vec3(.009,.027,.042),.54);
+     vec3 col=mix(vec3(.015,.033,.059),vec3(.002,.011,.019),clamp(view*2.+wave*.31,0.,1.));
      float gleam=smoothstep(.22,.96,wave)*.58;
      float lights=exp(-abs(q.x-vessel*.73)*1.25)*step(d,16.)+exp(-abs(q.x-pier*.84)*2.)*step(d,10.);
      float strip=pow(max(0.,cos(q.x*1.72+wave*1.53)),8.);
@@ -79,7 +78,7 @@ export function harbor(scene:T.Scene,library:T.Group,garage:boolean,sky:T.Textur
      #include <colorspace_fragment>
     }`
   }));
-  water.rotation.x=-Math.PI/2;water.position.z=-30;coast.add(water);
+  water.rotation.x=-Math.PI/2;water.position.z=-74;coast.add(water);
   const lamps=new Set<T.MeshStandardMaterial>();
   coast.traverse(o=>{
    if(!(o instanceof T.Mesh)||!o.material.isMeshStandardMaterial)return;

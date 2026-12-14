@@ -1,3 +1,4 @@
+import {pendantRows,pendantColumns} from "./room-masonry";
 import {roomMotion} from "@/lib/room-motion";
 import {EffectComposer} from "three/examples/jsm/postprocessing/EffectComposer.js";
 import {RenderPass} from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -11,7 +12,7 @@ export {loadInterior} from "./waterfront";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
-export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group}){
+export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group},progress:(value:number)=>void){
  const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
@@ -31,7 +32,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  let painted=false;
 
 
- const interior=lightInterior(scene,renderer,building,garage,()=>{painted=false;});
+ const interior=lightInterior(scene,renderer,building,garage,()=>{painted=false;},progress);
  const {floor}=interior;
  const halo=lampHalo();
  const dust=new T.BufferGeometry();
@@ -42,21 +43,30 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  dust.setAttribute("position",new T.BufferAttribute(motes,3));
  const air=new T.Points(dust,new T.PointsMaterial({color:0xffdfa0,size:.018,transparent:true,opacity:.26,depthWrite:false}));
  scene.add(air);
- for(const z of garage?[-1.25,1.98]:[-11,-7,-3,1,5,9]){
-  for(const x of garage?[0]:[-3.15,3.15]){
-   const bloom=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffae51,transparent:true,opacity:.43,blending:T.AdditiveBlending,depthWrite:false}));
-   bloom.position.set(x,garage?2.95:4.22,z);bloom.scale.setScalar(garage?1.58:3.3);scene.add(bloom);
+ for(const z of pendantRows(garage)){
+  for(const x of pendantColumns(garage)){
+   const bloom=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffae51,transparent:true,opacity:.12,blending:T.AdditiveBlending,depthWrite:false}));
+   bloom.position.set(x,garage?2.95:4.22,z);bloom.scale.setScalar(garage?1.02:2.05);scene.add(bloom);
   }
-  const lamp=new T.PointLight(0xff9f47,garage?11:43,garage?7:13);
-  lamp.position.set(garage?0:z%8===1||z===-7?-3:3,garage?2.84:4,z);
+  const lamp=new T.PointLight(0xffae60,garage?10:39,garage?7:13);
+  lamp.position.set(garage?0:z%8===1||z===-7?-3.15:3.15,garage?2.68:3.87,z);
   if(z===(garage?-1.25:1)){
    lamp.castShadow=true;lamp.shadow.mapSize.setScalar(mobile?512:1024);lamp.shadow.normalBias=.023;
   }
   scene.add(lamp);
  }
+ for(const side of [-1,1]){
+  const lamp=new T.PointLight(0xff9f47,garage?1.75:7,garage?3.2:5.5);
+  lamp.position.set(side*(garage?2.655:4.25),garage?2.29:3.13,garage?-3.65:-11.5);
+  scene.add(lamp);
+ }
+ const entrance=new T.SpotLight(0xffbf80,garage?8:86,garage?6:11,1.05,.72);
+ entrance.position.set(garage?-1.26:2.1,garage?3:5,garage?1.87:8);
+ entrance.target.position.set(0,garage?1.3:2,garage?3.9:11.8);
+ scene.add(entrance,entrance.target);
  if(!garage){
-  const key=new T.SpotLight(0xffb764,164,13,.83,.62);
-  key.position.set(0,5,-7);key.target.position.set(0,2,-11.7);scene.add(key,key.target);
+  const key=new T.SpotLight(0xffb764,93,13,.83,.62);
+  key.position.set(-2.33,5,-8.5);key.target.position.set(0,2,-11.7);scene.add(key,key.target);
   fittings(scene);
  }
  const composer=reflectionCapable()?new EffectComposer(renderer):null;
@@ -111,11 +121,12 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  function reflectionCapable(){return !software&&!mobile&&renderer.extensions.has("EXT_color_buffer_float");}
  const reflection=!reflectionCapable()?null:dampFloor(scene,garage,floor.map!);
  const audio=roomAudio(canvas,garage);
- let lastPaint=0;
+ let lastPaint=0,opened=false;
  const step=new T.Vector3(),axis=new T.Vector3(0,1,0);
  renderer.setAnimationLoop(()=>{
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
   if(document.querySelector("dialog[open]")||document.hidden){audio.update(false);keys.clear();return;}
+  if(!opened&&!interior.ready()){keys.clear();return;}
   const move=motion(keys,dt);
   const changing=eye.position.y!==move.eye;
   eye.position.y=move.eye;
@@ -137,6 +148,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
   weather.update(now);
   if(composer)composer.render(dt);else renderer.render(scene,eye);
+  if(!opened){opened=true;progress(1);}
  });
  return ()=>{
   interior.dispose();audio.dispose();weather.dispose();reflection?.dispose();
