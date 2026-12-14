@@ -19,7 +19,7 @@ test("command dashboard uses real game actions and district destinations",async(
  await expect(map.getByText("You are here")).toHaveCount(1);
  await expect(map.getByRole("button",{name:/Zoom|Fit map/})).toHaveCount(0);
  await expect(map.locator(".atlas-water")).toBeAttached();
- await expect(map.locator(".atlas-fixed")).toHaveAttribute("viewBox","0 0 1200 560");
+ await expect(map.locator(".atlas-fixed")).toHaveAttribute("viewBox","0 0 1200 635");
  await expect(map.getByRole("link",{name:/Forest/})).toBeVisible();
  await page.getByRole("link",{name:"View District",exact:true}).click();
  await expect(page).toHaveURL(/\/districts\/the-waterfront$/);

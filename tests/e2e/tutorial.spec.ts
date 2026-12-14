@@ -28,7 +28,7 @@ test('tutorial saves progress, explains warehouses, and can be replayed',async({
  await page.getByRole('button',{name:'Hide tutorial',exact:true}).click();
  await expect(page.getByRole('region',{name:'New player tutorial'})).toHaveCount(0);
  await page.reload();
- await expect(page.getByRole('heading',{name:'BLACKWATER',exact:true})).toBeVisible();
+ await expect(page.getByRole('group',{name:'Blackwater command map'})).toBeVisible();
  await expect(page.getByRole('button',{name:/Start tutorial|Replay tutorial|Resume tutorial/})).toHaveCount(0);
 });
 test('mobile tutorial fits screen and audio assets load',async({page,request})=>{

@@ -52,19 +52,18 @@ function Atlas({districts,selected}:{districts:District[];selected:string}){
  const extra=districts.filter(d=>!atlasAreas.some(a=>a.slug===d.slug));
  return <section className="command-atlas" aria-label="City overview">
   <HarborWater/>
-  <svg className="atlas-fixed" viewBox="0 0 1200 560" aria-label="Blackwater command map" role="group">
-   <image href="/art/atlas-forest.png" x="293" y="49" width="216" height="82" preserveAspectRatio="none" pointerEvents="none"/>
+  <svg className="atlas-fixed" viewBox="0 0 1200 635" aria-label="Blackwater command map" role="group">
    <g className="command-zone forest" role="link" aria-label="Forest · Woodcutting" tabIndex={0} onClick={()=>router.push("/woodcutting")} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/woodcutting");}}}>
     <title>Forest · Woodcutting</title>
-    <polygon points="296,64 374,38 482,69 514,124 379,142 308,115"/>
-    <text x="400" y="101" textAnchor="middle">Forest</text>
+    <polygon points="310,96 373,46 478,72 542,134 517,179 433,209 307,199 346,143"/>
+    <text x="419" y="120" textAnchor="middle">Forest</text>
    </g>
    {atlasAreas.map(area=>{const d=districts.find(d=>d.slug===area.slug),active=d?.slug===selected;return <g key={area.slug} className={"command-zone"+(active?" selected":"")+(d?"":" unopened")} style={{"--zone-color":area.color} as CSSProperties} role={d?"button":undefined} tabIndex={d?0:undefined} aria-label={d?"Select "+d.name:undefined} aria-current={active?"location":undefined} aria-pressed={d?active:undefined} onClick={()=>d&&router.push("/districts/"+d.slug)} onKeyDown={e=>{if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();router.push("/districts/"+d.slug);}}}>
     <title>{d?d.name+" · "+(d.runtime_status??d.status):area.name+" · Unopened district"}</title><polygon points={points(area.polygon)}/>
     <text x={area.label[0]} y={area.label[1]} textAnchor="middle">{d?.name??area.name}</text>
     {active&&<text className="atlas-here" x={area.label[0]} y={area.label[1]+24} textAnchor="middle">You are here</text>}
    </g>;})}
-   {extra.map(d=>{const polygon=d.city_polygon.map(([x,y])=>[x,y*560/800] as [number,number]),[x,y]=centroid(polygon);return <g key={d.id} className={"command-zone"+(selected===d.slug?" selected":"")} style={{"--zone-color":"#bda16e"} as CSSProperties} role="button" tabIndex={0} aria-label={"Select "+d.name} aria-current={selected===d.slug?"location":undefined} aria-pressed={selected===d.slug} onClick={()=>router.push("/districts/"+d.slug)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/districts/"+d.slug);}}}><polygon points={points(polygon)}/><text x={x} y={y} textAnchor="middle">{d.name}</text></g>;})}
+   {extra.map(d=>{const polygon=d.city_polygon.map(([x,y])=>[x,y*635/800] as [number,number]),[x,y]=centroid(polygon);return <g key={d.id} className={"command-zone"+(selected===d.slug?" selected":"")} style={{"--zone-color":"#bda16e"} as CSSProperties} role="button" tabIndex={0} aria-label={"Select "+d.name} aria-current={selected===d.slug?"location":undefined} aria-pressed={selected===d.slug} onClick={()=>router.push("/districts/"+d.slug)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();router.push("/districts/"+d.slug);}}}><polygon points={points(polygon)}/><text x={x} y={y} textAnchor="middle">{d.name}</text></g>;})}
   </svg>
  </section>;
 }
