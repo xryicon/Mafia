@@ -52,3 +52,12 @@
 .wh-room footer{justify-content:flex-end}
 @media(max-width:1100px){.wh-room footer small{display:none}}
 @media(max-width:500px){.wh-room footer a,.wh-room footer button.wh-install{font-size:13px;padding:10px 6px}}
+
+.wh-room .wh-toggle{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;padding:10px;border-radius:50%;background:#070c0db3;border-color:#cfad7766}
+.wh-toggle svg{display:block}
+.wh-room [data-open=false] header,.wh-room footer[data-open=false]>:not(dialog){display:none}
+.wh-room #wh-actions header{top:calc(max(14px,env(safe-area-inset-top)) + 48px);right:16px}
+.wh-room footer#wh-links{top:calc(max(14px,env(safe-area-inset-top)) + 101px);right:16px;left:auto;bottom:auto;flex-direction:column;align-items:stretch;text-align:center;gap:6px}
+@media(max-height:360px){.wh-room footer#wh-links{flex-direction:row;flex-wrap:wrap;max-width:95%}}
+
+.wh-room canvas:focus:not(:focus-visible){outline:none}

@@ -42,6 +42,16 @@ def crate(x,y,z,w):
 def room(g):
  global parts,roof
  b.ops.wm.read_factory_settings(use_empty=True)
+ # Keep coarse occluders for the floor bake only. Runtime furniture is in fixtures.glb.
+ proxies={}
+ def begin_proxy():
+  global parts
+  nonlocal shell
+  shell=parts;parts=proxies
+ def end_proxy():
+  global parts
+  parts=shell
+ shell={}
  random.seed(41);parts={};roof=3.72 if g else 8
  W,D=(3,4) if g else (8,12)
  for s in (-1,1):
@@ -72,6 +82,7 @@ def room(g):
  if g:
   for z in (-1.25,1.98):lamp(0,3.04,z,.89)
   for i in range(19):box('steel',0,.085+i*.17,3.91,4.45,.164,.1)
+  begin_proxy()
   for x in [-2.4,-1.2,0,1.2,2.4]:
    box('black',x,1.42,-3,.083,2.84,.084)
    for j in range(10):rod('steel',x,.22+j*.25,-2.95,.014,.017,'z',8)
@@ -81,13 +92,16 @@ def room(g):
    box('timber',0,y,-2.99,4.97,.14,.08)
   for x in [-2.4,0,2.4]:
    box('black',x,1.42,-3.78,.09,2.84,.09)
+  end_proxy()
   for i in range(4):
    rod('copper',2.76,3.04+i*.105,0,.035,7.88,'z')
+  begin_proxy()
   # Tires with sidewalls, channels and rims.
   for j in range(4):
    y=.124+j*.24
    lathe('rubber',-2.46,y,-2.12,[(-.11,.19),(-.118,.27),(-.096,.35),(-.08,.373),(-.05,.373),(-.045,.36),(-.04,.373),(-.007,.373),(0,.36),(.008,.373),(.04,.373),(.045,.36),(.052,.373),(.08,.373),(.1,.35),(.119,.27),(.11,.19),(-.11,.19)],n=40)
   rod('steel',-2.46,.92,-2.12,.19,.04,n=36)
+  end_proxy()
   # Red mechanic's cabinet on castors.
   box('red',-2.46,.6,.22,.71,1,.96,.035)
   for j in range(7):
@@ -95,11 +109,13 @@ def room(g):
    box('steel',-2.045,.247+j*.136,.22,.037,.023,.82)
   for z in (-.12,.56):rod('rubber',-2.21,.09,z,.09,.08,'x')
   box('oak',-2.46,1.12,.22,.76,.06,1)
+  begin_proxy()
   for j in range(8):
    z=-1.52+j*.31
    rod('steel',2.88,1.84,z,.022,.38+j*.046)
    for s in (-1,1):lathe('steel',2.88,1.84+s*(.19+j*.023),z,[(-.02,.049),(0,.072),(.02,.049),(.02,.032),(-.02,.032),(-.02,.049)],'x')
   box('timber',2.97,1.84,-.43,.09,1.16,2.83)
+  end_proxy()
  else:
   for s in (-1,1):
    for j in range(22):box('oak' if j%3 else 'timber',(j-10.5)*.282,2.13,s*11.83,.278,4.26,.15)
@@ -110,6 +126,7 @@ def room(g):
     box('timber',side*1.53,2.14,s*11.69,4.65,.165,.11,a=side*.919)
     box('black',side*3.17,2.15,s*11.74,.19,4.36,.32)
     rod('brass',side*.19,1.76,s*11.51,.039,.41)
+  begin_proxy()
   for x in (-6.85,-5.17):
    for z in [-4.5,-2.25,0,2.25,4.5]:
     box('green',x,2.52,z,.135,5.04,.147)
@@ -126,9 +143,11 @@ def room(g):
     for l in range(3-j):
      lathe('canvas',cx,.33+l*.33,-7.7+j*.97,[(h,rad) for h,rad in [(-.14,.28),(-.1,.42),(0,.48),(.1,.43),(.16,.3),(.175,.01)]],n=16)
   for i in range(7):crate(-6,3.94,-3.75+i*1.17,1.04)
+  end_proxy()
   for s in (-1,1):
    for i in range(3):
     lathe('green',s*(4.1+.8*i),0,-11.44,[(0,.34),(.03,.37),(.06,.345),(.32,.345),(.34,.36),(.37,.345),(.64,.345),(.66,.36),(.69,.345),(.92,.345),(.94,.37),(.96,.35),(.96,.001)])
+ begin_proxy()
  # Permanent joinery, independent of crafting ownership.
  x,z=(2.18,-.38) if g else (5.21,2.9)
  for j in range(4):box('oak',x-.45+j*.3,1,z,.297,.12,2.63)
@@ -146,8 +165,9 @@ def room(g):
  lathe('brass',x,1.06,z+.67,[(0,.15),(.022,.16),(.049,.123),(.066,.06),(.128,.026),(.49,.019),(.51,.058),(.55,.009)])
  lathe('green',x,1.6,z+.67,[(-.22,.012),(-.21,.084),(-.18,.114),(.18,.114),(.21,.084),(.22,.012)],'z')
  rod('bulb',x,1.495,z+.67,.047,.31,'z')
- finish(g)
-def finish(g):
+ end_proxy()
+ finish(g,proxies)
+def finish(g,proxies):
  scene=b.context.scene
  name='garage' if g else 'warehouse'
  mats={}
@@ -198,6 +218,9 @@ def finish(g):
   else:
    for face in geo.polygons:face.use_smooth=True
  b.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_vertex_color='ACTIVE',export_apply=True,export_yup=True,export_format='GLB')
+ for (m,r),(v,f) in proxies.items():
+  geo=b.data.meshes.new(m);geo.from_pydata(v,[],f);geo.update()
+  obj=b.data.objects.new(m,geo);scene.collection.objects.link(obj);geo.materials.append(mats[m])
  # Cycles diffuse irradiance (one indirect bounce), rendered into the floor UVs.
  scene.render.engine='CYCLES';scene.cycles.samples=48;scene.cycles.max_bounces=2
  scene.world=b.data.worlds.new('Dusk');scene.world.color=(.08,.14,.23)

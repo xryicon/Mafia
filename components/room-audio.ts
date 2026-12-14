@@ -5,7 +5,7 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  const control = room.querySelector<HTMLButtonElement>(".wh-sound")!;
  let context: AudioContext | undefined;
  let steps: GainNode | undefined;
- let moving = false;
+ let moving = 0;
  let muted = false;
  try { muted = localStorage.getItem("room-muted") === "1"; } catch {}
  const clips: HTMLAudioElement[] = [];
@@ -33,10 +33,12 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
   steps.connect(echo).connect(decay).connect(ctx.destination);
   decay.connect(echo);
  }
- function move(active: boolean) {
-  if (moving === active) return;
-  moving = active;
-  if (steps && context) steps.gain.setTargetAtTime(active ? .26 : 0, context.currentTime, .018);
+ function move(active: boolean,rate=1) {
+  const level=active?rate:0;
+  if (moving === level) return;
+  moving = level;
+  if(clips[1]&&active)clips[1].playbackRate=rate;
+  if (steps && context) steps.gain.setTargetAtTime(level*.26, context.currentTime, .018);
  }
  function pause() {
   move(false);
@@ -72,7 +74,7 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  document.addEventListener("visibilitychange", visibility);
  if (navigator.userActivation?.hasBeenActive) resume();
  return {
-  update: (active: boolean) => move(active && !muted && !document.hidden),
+  update: (active: boolean,rate=1) => move(active && !muted && !document.hidden,rate),
   dispose() {
    control.removeEventListener("click", toggle);
    room.removeEventListener("pointerdown", gesture);

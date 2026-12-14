@@ -33,11 +33,15 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  await expect(page.locator(".wh-art")).toHaveCount(0);
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
  await page.route("**/rest/v1/rpc/district_state",route=>route.fulfill({json:{district:{id:"district"},season:{id:"season"},cash:1000,property_settings:{station_cost:200,station_space:12},property_storage:[{building_id:"cccccccc-6000-4000-8000-000000000001",enabled:true,can_store:true,capacity:2000}]}}));
+ const menu=page.getByRole("button",{name:"Room menu"});
+ await expect(page.locator(".wh-room footer a").first()).toBeHidden();
+ await menu.click();
  await page.getByRole("button",{name:"Workbench"}).click();
  const panel=page.getByRole("dialog",{name:"Crafting station"});
  await expect(panel).toContainText("12 storage units");
  await panel.getByRole("button",{name:"Close"}).click();
  await expect(panel).toBeHidden();
+ await menu.click();
  await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000001");
  await expect(page.locator(".wh-room canvas")).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
@@ -63,18 +67,22 @@ test("Garage entry opens smaller storage without vehicle or chop shop controls",
  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
  await page.goto("/warehouses");
  await page.getByRole("link",{name:"Enter garage",exact:true}).click();
+ const menu=page.getByRole("button",{name:"Room menu"});
+ await menu.click();
  const sound=page.getByRole("button",{name:"Room sound"});
  await expect(sound).toHaveAttribute("aria-pressed","true",{timeout:15000});
  await sound.click();
  await expect(sound).toHaveAttribute("aria-pressed","false");
  await page.reload();
+ await menu.click();
  await expect(sound).toHaveAttribute("aria-pressed","false",{timeout:15000});
  await sound.click();
  await expect(page.getByLabel(/Garage interior/)).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
  await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000002");
- await page.keyboard.down("w");
  await expect(page.locator(".wh-room footer")).toContainText("0 / 200");
+ await menu.click();
+ await page.keyboard.down("w");
  try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:20000});}
  finally{await page.keyboard.up("w");}
  await page.keyboard.press("e");

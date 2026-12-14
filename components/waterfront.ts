@@ -1,11 +1,16 @@
+import {harbor} from "./room-harbor";
+import {furnish} from "./workshop-fixtures";
+import type {Store} from "@/lib/inventory";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export async function loadInterior(garage:boolean,occupied:number){
+export async function loadInterior(store:Store){
+ const garage=store.building_type==="garage";
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
- const [shell,library]=await Promise.all([name,"dock-props"].map(id=>loader.loadAsync("/art/waterfront/"+id+".glb")));
+ const [shell,library,fixtures,port]=await Promise.all([name,"dock-props","fixtures","harbor"].map(id=>loader.loadAsync("/art/waterfront/"+id+".glb")));
+ const occupied=furnish(shell.scene,fixtures.scene,store);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
   prop.position.set(x,y,z);prop.rotation.y=yaw;prop.scale.setScalar(scale);
@@ -20,19 +25,19 @@ export async function loadInterior(garage:boolean,occupied:number){
     place((slot+j)%3===0?"Grease":"Oil",-1.8+1.2*(slot%4)+(j-(count-1)/2)*.266,.214+.86*Math.floor(slot/4),-3.18-.08*Math.sin(slot+j),.39*Math.sin(7*slot+j),1.08);
    }
   }
-  place("Grease",2.45,1.06,-.48,-1.12);
-  place("Oil",2.47,1.06,-.78,-.91);
+  place("Grease",2.48,1.06,-.81,-1.12);
+  place("Oil",2.45,1.06,-1.07,-.91);
  }else{
-  place("Zephyr",5.44,1.06,2.1,-.91,1.19);
+  place("Zephyr",5.44,1.06,1.97,-.91,1.19);
   place("Porter",-4.19,0,2.52,1.14,1.23);
   place("Coffee",-4.59,0,3.54,.37,1.28);
   place("Coffee",-4.21,0,3.93,-1.17,1.06);
   for(let i=0;i<5;i++)place("Coffee",4.1+.73*(i%3),0,-5.95+Math.floor(i/3)*.74,i*1.41,1.05+i*.042);
  }
- return shell.scene;
+ return {building:shell.scene,port:port.scene};
 }
 
-export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,building:T.Group,garage:boolean,refresh:()=>void){
+export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,refresh:()=>void){
  const loader=new T.TextureLoader();
  const maps=new Map<string,T.Texture>();
  function map(path:string,color:boolean,tile=1){
@@ -56,6 +61,7 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,building:T.
   if(!(o instanceof T.Mesh))return;
   const m=o.material as T.MeshStandardMaterial;
   o.receiveShadow=true;o.castShadow=m.name!=="bulb";
+  if(m.name==="Foundry"||m.name==="Crimson"){m.envMapIntensity=.38;return;}
   if(m.name==="Bronze"||m.name==="Nickel"||m.name==="Enamel"){m.envMapIntensity=.74;return;}
   switch(m.name){
    case "bulb":m.emissiveIntensity=1.35;m.color.set(0x291809);break;
@@ -77,15 +83,14 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,building:T.
  slab.rotation.x=-Math.PI/2;slab.receiveShadow=true;scene.add(slab);
  const sky=map("scavenging/materials/blackwater-harbor-panorama",true);
  for(const side of garage?[-1]:[-1,1]){
-  const city=new T.Mesh(new T.PlaneGeometry(108,43),new T.MeshBasicMaterial({map:sky,color:0x9acfff,toneMapped:false,fog:false}));
-  city.position.set(side*22,3.8,0);city.rotation.y=-side*Math.PI/2;scene.add(city);
   const moon=new T.SpotLight(0x82bdff,garage?68:415,garage?9:22,.85,.67);
   moon.position.set(side*(garage?2.75:7.6),garage?2.6:5,garage?-.25:-2);
   moon.target.position.set(0,0,garage?1:3);scene.add(moon,moon.target);
  }
- const wood=finish(new T.MeshStandardMaterial({color:0xb09172,roughness:.94}),"oak");
- const iron=finish(new T.MeshStandardMaterial({color:0x929eab,roughness:.74,metalness:.48}),"steel");
+ const fill=new T.PointLight(0xffbf79,garage?3:12,garage?3.5:5);
+ fill.position.set(garage?1.48:-3.8,garage?2.15:3,garage?-1.4:2.7);scene.add(fill);
  scene.add(new T.HemisphereLight(0xc0d9ff,0x865334,.53));
- const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(garage?2:5,1.37,garage?.29:3.57);scene.add(desk);
- return {wood,iron,floor,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
+ const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(garage?2.23:5.26,1.45,garage?.385:3.665);scene.add(desk);
+ const tide=harbor(scene,port,garage,sky);
+ return {floor,tide,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
 }
