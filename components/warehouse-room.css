@@ -46,3 +46,29 @@
 .wh-garage footer{flex-wrap:wrap}
 @media(max-width:1050px){.wh-garage footer small{display:none}}
 @media(max-width:480px){.wh-garage aside{bottom:calc(4% + 118px)}}
+
+.wh-room.wh-still{overflow:hidden;color:#f5dbad}
+.wh-still:before{background:linear-gradient(#0005,transparent 16% 85%,#0005)}
+.wh-art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,177.778dvh);aspect-ratio:16/9;background:center/cover url(/art/warehouse-room.webp);z-index:-2}
+.wh-garage .wh-art{background-image:url(/art/garage-room.webp)}
+.wh-room .wh-art button{position:absolute;background:transparent;border:none;left:0;top:17%;width:26%;height:68%}
+.wh-room .wh-art button:nth-child(2){left:74%;top:55%;height:36%}
+.wh-room .wh-art button:nth-child(3){left:40%;top:39%;width:20%;height:26%}
+.wh-garage .wh-art button:first-child{left:30%;top:31%;width:41%;height:38%}
+.wh-garage .wh-art button:nth-child(2){top:40%;height:44%}
+.wh-art button:is(:hover,:focus-visible):after{content:attr(aria-label);background:#07100bec;color:#ffdead;padding:8px 12px;border:1px solid #977546}
+.wh-still header,.wh-still footer{left:2%;right:2%;gap:clamp(4px,1vw,16px)}
+.wh-still header{top:1.6%;text-shadow:0 2px 6px black}
+.wh-still header div{background:linear-gradient(90deg,#030a08ed 55%,transparent);padding:16px 6vw 10px 2vw;margin:-1.6vh 0 0 -2vw}
+.wh-still header small{font:clamp(11px,1vw,17px) Georgia,serif;letter-spacing:.07em;color:inherit}
+.wh-still h1{margin:4px 0;color:inherit}
+.wh-still footer{bottom:max(2.6%,env(safe-area-inset-bottom));justify-content:flex-end}
+.wh-still header a,.wh-still footer>:is(a,button){background:#060d08ee;color:#f5dbad;border:1px solid #8e7646;font:clamp(14px,1.22vw,21px) Georgia,serif;padding:11px 1.5vw}
+.wh-room .wh-mode{margin-right:auto;pointer-events:auto}
+.wh-still .wh-mode{opacity:.8}
+.wh-still :is(header,footer)>:is(a,button):is(:hover,:focus-visible){background:#efce96;color:#120e09;opacity:1}
+@media(max-width:650px){
+ .wh-still footer{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+ .wh-still footer .wh-mode{margin:0}
+ .wh-still header div{padding-right:10px}
+}
