@@ -79,13 +79,13 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   }
   keys.current.clear();c.target=null;setMoving("");ref.current?.focus({preventScroll:true});
  }
- function move(piece?:"rack"|"bench"){
+ function move(){
   control.current.target=null;control.current.rotation=0;setStatus("Aim at the floor");
   const canvas=ref.current;
   if(canvas&&!document.pointerLockElement&&matchMedia("(pointer:fine)").matches){
    try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* Touch controls remain available. */}
   }
-  keys.current.clear();setMenu(false);setMoving(piece??(near==="Storage"?"rack":"bench"));
+  keys.current.clear();setMenu(false);setMoving(near==="Storage"?"rack":"bench");
  }
  function useObject(name:string){
   resume.current=!!ref.current&&document.pointerLockElement===ref.current;
@@ -183,7 +183,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   </footer>
   {moving&&<RoomEditor storage={moving==="rack"} status={status} act={placementAction}/>}
  </main>
- <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} move={move}/>
+ <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel}/>
  {panel&&panel!=="Inventory"&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 
