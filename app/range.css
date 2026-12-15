@@ -49,3 +49,42 @@
  .range-touch button{min-width:44px;user-select:none;touch-action:none}
  .range-gallery-nav>span{display:none}
 }
+
+/* The room occupies the viewport, with the original dashboard available via Menu. */
+.range-room-tools,.range-loading{display:none}
+.range-board:has(.range-lane canvas:not([hidden]):not([data-ready])) .range-loading{
+ position:fixed;inset:0;z-index:1001;display:grid;place-content:center;justify-items:center;gap:18px;
+ color:#f2dec1;background:radial-gradient(ellipse,#192426ed,#05090afc),url(/art/harbor.webp) center/cover
+}
+.range-loading span{font:clamp(28px,6vw,58px) Georgia,serif;text-transform:uppercase;letter-spacing:.13em;color:#e3ba80}
+.range-loading a{color:#d8b27b}
+.range-board:has([data-gallery]) .range-room-tools{
+ display:flex;gap:8px;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:1002
+}
+.range-room-tools .range-outline{background:#071012ed;min-height:42px;padding:10px 15px;display:inline-flex;align-items:center}
+body:has(.range-immersive [data-gallery]){overflow:hidden}
+.range-board.range-immersive:has(.range-lane canvas:not([hidden])){
+ position:fixed;inset:0;z-index:999;isolation:isolate;border:0;background:#090e10;overflow:hidden
+}
+.range-immersive:has(.range-lane canvas:not([hidden])) :is(.range-scene,.range-lane){width:100%;height:100%;max-height:none;aspect-ratio:auto}
+.range-board.range-immersive:has([data-gallery]) .range-intro,
+.range-board.range-immersive:has([data-gallery]) .range-gallery-nav,
+.range-board.range-immersive:has([data-gallery]) .range-firebar,
+.range-board.range-immersive:has([data-gallery]) .range-reload-progress{
+ position:absolute;inset:auto 0 max(12px,env(safe-area-inset-bottom));z-index:6;margin:auto;width:fit-content;max-width:96%;
+ padding:6px;gap:6px;background:#060d10de;border:1px solid #97754666;justify-content:center;transform:none
+}
+.range-board.range-immersive:has([data-gallery]) .range-intro{bottom:calc(78px + env(safe-area-inset-bottom));max-height:36%;overflow:auto}
+.range-board.range-immersive:has([data-gallery]) .range-reload-progress{bottom:92px}
+.range-immersive:has([data-gallery]):has(.range-intro) .range-firebar,
+.range-immersive:has([data-gallery]) .range-firebar :is(p,.range-action-state){display:none}
+.range-board.range-immersive:has([data-gallery]) .range-gallery-nav>.range-touch button{display:inline-flex}
+.range-board.range-immersive:has([data-gallery]) .range-gallery-nav>button:last-child{display:none}
+@media(max-width:850px),(pointer:coarse){
+ .range-board.range-immersive:has([data-gallery]) .range-gallery-nav>span,.range-board.range-immersive:has([data-gallery]) .range-gallery-nav>button:first-of-type{display:none}
+ .range-board.range-immersive:has([data-gallery]) .range-intro{bottom:calc(130px + env(safe-area-inset-bottom))}
+ .range-immersive .range-firebar>div:first-child,.range-immersive .range-firebar kbd{display:none}
+}
+@media(max-height:500px){
+ .range-board.range-immersive:has([data-gallery]) .range-intro{bottom:74px}
+}

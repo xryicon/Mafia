@@ -200,9 +200,9 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
  const context=canvas.getContext("webgl2",{
   alpha:true,antialias:true,powerPreference:"low-power",failIfMajorPerformanceCaveat:true
  });
- if(!context)return;
+ if(!context){canvas.hidden=true;return;}
  const info=context.getExtension("WEBGL_debug_renderer_info");
- if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL)))return;
+ if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))){canvas.hidden=true;return;}
  const loader=new GLTFLoader();
  const [{scene:model,animations},{scene:hall},{scene:gallery}]=await Promise.all([
   loader.loadAsync("/art/range-props.glb"),loader.loadAsync("/art/range-interior.glb"),loader.loadAsync("/art/range-gallery.glb")
@@ -538,9 +538,9 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
   renderer.render(room,hallCamera);
   renderer.clearDepth();
   if(p.active)renderer.render(scene,camera);
-  if(!canvas.dataset.ready){canvas.dataset.ready="true";canvas.parentElement?.setAttribute("data-gallery","true");}
+  if(!canvas.dataset.ready){canvas.dataset.ready="true";canvas.parentElement?.setAttribute("data-gallery","true");canvas.dispatchEvent(new Event("gallery-ready"));}
  };
- const fallback=()=>{delete canvas.dataset.ready;canvas.parentElement?.removeAttribute("data-gallery");visible=false;observer.disconnect();cancelAnimationFrame(frame);};
+ const fallback=()=>{canvas.hidden=true;delete canvas.dataset.ready;canvas.parentElement?.removeAttribute("data-gallery");visible=false;observer.disconnect();cancelAnimationFrame(frame);};
  canvas.addEventListener("webglcontextlost",fallback,{signal});
  const sync=()=>{cancelAnimationFrame(frame);if(visible&&!document.hidden)frame=requestAnimationFrame(draw);};
  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
