@@ -37,13 +37,13 @@ function Deal({offer,auction,game,busy,onClose,onBuy,onBid}:{offer:Listing|null;
   </form>
  </dialog>;
 }
-function SellTicket({data,good,district,busy,onSelect,onAction}:{data:MarketState;good:string;district:string;busy:boolean;onSelect:(id:string)=>void;onAction:Action}){
+function SellTicket({data,good,busy,onSelect,onAction}:{data:MarketState;good:string;busy:boolean;onSelect:(id:string)=>void;onAction:Action}){
  const [mode,setMode]=useState<"fixed"|"auction">("fixed"),[quantity,setQuantity]=useState("1"),[price,setPrice]=useState("100");
  const settings=data.game.settings;
  const [minutes,setMinutes]=useState(String(Math.max(settings.auction_min_minutes,Math.min(settings.auction_max_minutes,settings.auction_default_minutes))));
  const stock=data.game.inventory.find(i=>i.good_id===good)?.quantity??0;
  const total=mode==="auction"?Number(price):Number(price)*Number(quantity),fee=Math.ceil(total*settings.market_fee_percent/100);
- async function submit(e:FormEvent){e.preventDefault();await onAction(mode==="auction"?"create":"list",{good_id:good,quantity:Number(quantity),...(district?{district_id:district}:{}),...(mode==="auction"?{starting_bid:Number(price),duration_minutes:Number(minutes)}:{unit_price:Number(price)})},mode==="auction");}
+ async function submit(e:FormEvent){e.preventDefault();await onAction(mode==="auction"?"create":"list",{good_id:good,quantity:Number(quantity),...(mode==="auction"?{starting_bid:Number(price),duration_minutes:Number(minutes)}:{unit_price:Number(price)})},mode==="auction");}
  return <Panel title="Create a listing" className="market-ticket">
   <div className="market-stock-preview"><CommodityArtwork goodId={good} size={96}/><div><small>SELECTED COMMODITY</small><strong>{data.game.goods.find(g=>g.id===good)?.name??"Select goods"}</strong></div></div>
   <div className="market-sale-choice" role="group" aria-label="Sale format"><button aria-pressed={mode==="fixed"} onClick={()=>setMode("fixed")}><GameIcon name="trade" size={17}/>Fixed price</button><button aria-pressed={mode==="auction"} onClick={()=>setMode("auction")}><GameIcon name="auction" size={17}/>Auction</button></div>
@@ -55,14 +55,13 @@ function SellTicket({data,good,district,busy,onSelect,onAction}:{data:MarketStat
    {mode==="auction"&&<label className="market-duration">Duration (minutes)<input aria-label="Duration (minutes)" type="number" min={settings.auction_min_minutes} max={settings.auction_max_minutes} step="1" required value={minutes} onChange={e=>setMinutes(e.target.value)}/><small>{settings.auction_min_minutes}–{settings.auction_max_minutes} minutes allowed</small></label>}
    <dl className="market-receipt"><div><dt>{mode==="fixed"?"Lot value":"Opening lot value"}</dt><dd>{money(total)}</dd></div><div><dt>Seller fee · {settings.market_fee_percent}%</dt><dd>{money(fee)}</dd></div><div className="market-net"><dt>{mode==="fixed"?"You receive":"At the opening bid"}</dt><dd>{money(Math.max(0,total-fee))}</dd></div></dl>
    <p className="market-help">{mode==="auction"?"Goods are reserved until the auction ends. The highest funded bid wins. Withdraw only before the first bid.":"Goods are reserved until sold or withdrawn. Buyers purchase the whole lot."}</p>
-   <p className="market-location"><GameIcon name="district" size={14}/>{data.districts.find(d=>d.id===district)?.name??"City exchange"}</p>
    <button className="market-gold" disabled={busy||stock<1}>{mode==="auction"?"Start auction":"Post market offer"}<GameIcon name="arrow" size={16}/></button>
   </form>
  </Panel>;
 }
 
-export function MarketWorkspace({initial,initialView,initialGood,initialDistrict}:{initial:MarketState;initialView:MarketView;initialGood?:string;initialDistrict?:string}){
- const [data,setData]=useState(initial),[view,setView]=useState(initialView),[filter,setFilter]=useState(initialGood??"all"),[district,setDistrict]=useState(initialDistrict??"");
+export function MarketWorkspace({initial,initialView,initialGood}:{initial:MarketState;initialView:MarketView;initialGood?:string}){
+ const [data,setData]=useState(initial),[view,setView]=useState(initialView),[filter,setFilter]=useState(initialGood??"all");
  const [good,setGood]=useState(initial.game.goods.some(g=>g.id===initialGood)?initialGood!:initial.game.goods[0]?.id??"");
  const [fixedPage,setFixedPage]=useState(0),[auctionPage,setAuctionPage]=useState(0),[inventoryPage,setInventoryPage]=useState(0);
  const [search,setSearch]=useState(""),[sort,setSort]=useState("latest"),[notice,setNotice]=useState(""),[failed,setFailed]=useState(false),[busy,setBusy]=useState(false),[retry,setRetry]=useState<Request|null>(null);
@@ -70,7 +69,7 @@ export function MarketWorkspace({initial,initialView,initialGood,initialDistrict
  const inFlight=useRef(false),sequence=useRef(0),offset=useRef(Date.parse(initial.server_time)-Date.now()),router=useRouter();
  const game=data.game,settings=game.settings,playing=seasonPlayable(game.season,now),disabled=busy||!!retry||!playing;
  useEffect(()=>{setView(initialView);},[initialView]);
- useEffect(()=>{setFilter(initialGood??"all");if(initialGood)setGood(initialGood);setDistrict(initialDistrict??"");},[initialGood,initialDistrict]);
+ useEffect(()=>{setFilter(initialGood??"all");if(initialGood)setGood(initialGood);},[initialGood]);
  const reload=useCallback(async()=>{
   const version=++sequence.current;const r=await createClient().rpc("market_state");
   if(r.error||!r.data)throw new Error("The exchange could not refresh. Try again.");
@@ -99,13 +98,13 @@ export function MarketWorkspace({initial,initialView,initialGood,initialDistrict
   finally{inFlight.current=false;setBusy(false);}
  }
  function go(next:MarketView){
-  setView(next);const query=new URLSearchParams();if(next!=="floor")query.set("view",next);if(filter!=="all")query.set("good",filter);if(district)query.set("district",district);router.push("/market"+(query.size?"?"+query:""),{scroll:false});
+  setView(next);const query=new URLSearchParams();if(next!=="floor")query.set("view",next);if(filter!=="all")query.set("good",filter);router.push("/market"+(query.size?"?"+query:""),{scroll:false});
  }
- useEffect(()=>{setFixedPage(0);setAuctionPage(0);setInventoryPage(0);},[view,filter,district,search,sort]);
+ useEffect(()=>{setFixedPage(0);setAuctionPage(0);setInventoryPage(0);},[view,filter,search,sort]);
  const name=(id:string)=>game.goods.find(g=>g.id===id)?.name??id;
- const matches=(id:string,seller:string,d:string|null|undefined)=>(filter==="all"||filter===id)&&(!district||district===d)&&(!search||(name(id)+" "+seller).toLowerCase().includes(search.toLowerCase()));
- const fixed=(view==="mine"?game.my_listings:game.market).filter(l=>matches(l.good_id,l.seller_handle,l.district_id)).sort((a,b)=>sort==="price"?a.unit_price-b.unit_price:Date.parse(b.created_at)-Date.parse(a.created_at));
- const auctions=data.auctions.filter(a=>matches(a.good_id,a.seller_name,a.district_id)&&(view==="mine"?(a.seller_id===game.player.id||a.has_bid):a.status==="open")).sort((a,b)=>sort==="price"?(a.current_bid||a.starting_bid)/a.quantity-(b.current_bid||b.starting_bid)/b.quantity:Date.parse(a.ends_at)-Date.parse(b.ends_at));
+ const matches=(id:string,seller:string)=>(filter==="all"||filter===id)&&(!search||(name(id)+" "+seller).toLowerCase().includes(search.toLowerCase()));
+ const fixed=(view==="mine"?game.my_listings:game.market).filter(l=>matches(l.good_id,l.seller_handle)).sort((a,b)=>sort==="price"?a.unit_price-b.unit_price:Date.parse(b.created_at)-Date.parse(a.created_at));
+ const auctions=data.auctions.filter(a=>matches(a.good_id,a.seller_name)&&(view==="mine"?(a.seller_id===game.player.id||a.has_bid):a.status==="open")).sort((a,b)=>sort==="price"?(a.current_bid||a.starting_bid)/a.quantity-(b.current_bid||b.starting_bid)/b.quantity:Date.parse(a.ends_at)-Date.parse(b.ends_at));
  const stock=game.inventory.reduce((n,i)=>n+i.quantity,0),openAuctions=data.auctions.filter(a=>a.status==="open");
  const inventoryGoods=game.goods.filter(g=>filter==="all"||filter===g.id);
  const fp=Math.min(fixedPage,Math.max(0,Math.ceil(fixed.length/10)-1)),ap=Math.min(auctionPage,Math.max(0,Math.ceil(auctions.length/AUCTIONS_PER_PAGE)-1)),ip=Math.min(inventoryPage,Math.max(0,Math.ceil(inventoryGoods.length/10)-1));
@@ -140,15 +139,15 @@ export function MarketWorkspace({initial,initialView,initialGood,initialDistrict
     <Panel title="House rules" className="market-rules"><GameIcon name="shield" size={26}/><p>Every offer comes from a player. Every deal moves the city.</p><ul><li>{settings.market_fee_percent}% seller fee on fixed-price sales.</li><li>Auction fees are fixed when listed.</li><li>Bid on the whole lot, with cash in reserve.</li><li>Expired auctions settle automatically.</li></ul><Link href="/ledger">View financial history <GameIcon name="arrow" size={14}/></Link></Panel>
    </aside>
    <section className="market-main" aria-label="Exchange listings">
-    {view!=="history"&&<div className="command-panel market-search"><label><span className="sr-only">Search goods or seller</span><GameIcon name="search" size={16}/><input placeholder="Search commodities or a player…" value={search} onChange={e=>setSearch(e.target.value)}/></label><label><span className="sr-only">District market</span><select value={district} onChange={e=>setDistrict(e.target.value)}><option value="">All districts</option>{data.districts.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label><span className="sr-only">Sort listings</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="latest">{view==="auctions"?"Ending soon":"Latest first"}</option><option value="price">Lowest unit price</option></select></label></div>}
+    {view!=="history"&&<div className="command-panel market-search"><label><span className="sr-only">Search goods or seller</span><GameIcon name="search" size={16}/><input placeholder="Search commodities or a player…" value={search} onChange={e=>setSearch(e.target.value)}/></label><label><span className="sr-only">Sort listings</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="latest">{view==="auctions"?"Ending soon":"Latest first"}</option><option value="price">Lowest unit price</option></select></label></div>}
     {view==="history"&&<MarketPriceHistory key={good} good={good} goods={game.goods} onSelect={setGood}/>}
     {(view==="floor"||view==="mine")&&<Panel title={view==="mine"?"Your fixed-price listings":"Fixed-price offers"} className="market-floor"><p className="market-section-note">{fixed.length} offer{fixed.length===1?"":"s"} · whole lots · prices set by players</p>{offers()}<MarketPagination page={fp} total={fixed.length} onPage={setFixedPage} label="Fixed-price offers"/></Panel>}
     {(view==="auctions"||view==="mine"||view==="floor")&&<Panel title={view==="mine"?"Your auctions & bids":"The auction room"}><div className="market-auction-heading"><p>Goods with a deadline. Influence with a price.</p><span className="market-tag">{auctions.filter(a=>a.status==="open").length} OPEN</span></div>{auctionRows()}<MarketPagination page={ap} pageSize={AUCTIONS_PER_PAGE} total={auctions.length} onPage={setAuctionPage} label="Auctions"/></Panel>}
     {view==="inventory"&&<Panel title="Your warehouse"><p className="market-section-note">Available stock · choose goods to create a listing</p><div className="market-inventory">{inventoryGoods.slice(ip*10,ip*10+10).map(g=><button key={g.id} className={good===g.id?"selected":""} onClick={()=>setGood(g.id)}><CommodityArtwork goodId={g.id} size={144}/><strong>{g.name}</strong><span>{game.inventory.find(i=>i.good_id===g.id)?.quantity??0} units</span><small>Select to sell or auction <GameIcon name="arrow" size={13}/></small></button>)}</div><MarketPagination page={ip} total={inventoryGoods.length} onPage={setInventoryPage} label="Inventory"/></Panel>}
-    {view==="orders"&&<DistrictBuyOrders key={district} districtId={district} game={game} onChange={reload} filter={filter} search={search}/>}
+    {view==="orders"&&<DistrictBuyOrders game={game} onChange={reload} filter={filter} search={search}/>}
     <Panel title="Your recent market activity" className="market-history">{game.events.filter(e=>/bought|sold|auction|listed|offer|outbid|market/i.test(e.description)).slice(0,6).map(e=><div key={e.id}><GameIcon name="ledger" size={16}/><span>{e.description}</span><time>{new Date(e.created_at).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</time>{e.cash_delta!==0&&<strong className={e.cash_delta>0?"command-green":"command-red"}>{e.cash_delta>0?"+":""}{money(e.cash_delta)}</strong>}</div>)}{!game.events.some(e=>/bought|sold|auction|listed|offer|outbid|market/i.test(e.description))&&<p className="market-help">Your trades will appear here. Your full cash history is always in the ledger.</p>}<Link className="command-more" href="/ledger">Open your ledger <GameIcon name="arrow" size={14}/></Link></Panel>
    </section>
-   <aside className="market-right"><SellTicket data={data} good={good} district={district} busy={disabled} onSelect={setGood} onAction={act}/></aside>
+   <aside className="market-right"><SellTicket data={data} good={good} busy={disabled} onSelect={setGood} onAction={act}/></aside>
   </div>
   {(purchase||bid)&&<Deal key={purchase?.id??bid?.id} offer={purchase} auction={bid} game={game} busy={disabled} onClose={()=>{setPurchase(null);setBid(null);}} onBuy={()=>void act("buy",{listing_id:purchase!.id}).then(()=>setPurchase(null))} onBid={amount=>void act("bid",{auction_id:bid!.id,amount},true).then(()=>setBid(null))}/>}
  </div>;

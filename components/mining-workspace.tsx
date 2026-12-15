@@ -52,7 +52,7 @@ function MineDetails({site,data,now,busy,act,onClose}:{site:Mine;data:MiningStat
    {site.status!=="open"&&<p className="mine-help">{site.status==="reserved"?"This claim is reserved for a future release.":"This site is closed. The city Owner controls when it opens."}</p>}
   </>}
   <details className="mine-site-file"><summary>Site information <GameIcon name="arrow" size={12}/></summary><p>{site.description}</p><dl className="mine-facts"><div><dt>Survey</dt><dd>{site.survey_status}</dd></div><div><dt>Transport</dt><dd>{site.transport}</dd></div><div><dt>Property tax</dt><dd>{site.tax_rate}%</dd></div></dl></details>
-  <div className="mine-detail-links"><Link className="market-outline" href={"/market?good="+site.good_id+"&district="+site.district_id}>Trade {site.good_name.toLowerCase()} <GameIcon name="arrow" size={14}/></Link>{data.can_manage&&<Link className="market-outline" href={"/owner?section=mines&mine="+site.id}>Owner site controls <GameIcon name="gear" size={14}/></Link>}</div>
+  <div className="mine-detail-links"><Link className="market-outline" href={"/market?good="+site.good_id}>Trade {site.good_name.toLowerCase()} <GameIcon name="arrow" size={14}/></Link>{data.can_manage&&<Link className="market-outline" href={"/owner?section=mines&mine="+site.id}>Owner site controls <GameIcon name="gear" size={14}/></Link>}</div>
  </div>;
 }
 

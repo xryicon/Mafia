@@ -350,8 +350,8 @@
 .market-sections{display:grid;grid-template-columns:repeat(3,1fr);gap:1px}
 .market-workspace .market-sections button{padding:0 3px;min-width:0;width:100%;font-size:12px;min-height:38px;gap:4px}
 .market-columns,.market-main{gap:6px}
-.market-workspace .market-search{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px}
-.market-search label:first-child{grid-column:1/-1}
+.market-workspace .market-search{display:grid;grid-template-columns:minmax(0,1fr) minmax(124px,40%);gap:5px;padding:6px}
+.market-search label:first-child{grid-column:1}
 .market-search select,.market-search input{font-size:13px;min-height:38px;height:38px}
 .market-commodity strong{font-size:16px}
 .market-workspace .market-floor{padding:10px}
@@ -359,7 +359,7 @@
 .market-search label :is(input,select){margin-top:0!important}
 .market-search label:first-child svg{top:50%;transform:translateY(-50%)}
 @media(max-width:600px){
-.market-search label select{font-size:14px!important}
+.market-search label select{font-size:13px!important;padding-inline:5px}
 .market-workspace .market-masthead-right{gap:4px}
 .market-masthead-right .command-more{display:flex;font-size:0!important;min-width:32px;min-height:44px;align-items:center;justify-content:center}
 .market-masthead h1{font-size:20px}
