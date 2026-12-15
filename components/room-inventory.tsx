@@ -25,8 +25,9 @@ function Satchel(){
 }
 
 type Item={key:string;name:string;detail:string;good:string;count:number;weight:number};
+const supplyActions:Record<string,string>={"plant-pot":"Place pot","drying-rack":"Place drying rack",soil:"Add soil","blackwater-seed":"Plant seed"};
 const empty=()=>Array<string>(6).fill("");
-export function RoomInventory({data,open,hidden,show,close,stale,resumeLook}:{data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;resumeLook:()=>void;stale:boolean}){
+export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resumeLook}:{useSupply:(id:string)=>void;data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;resumeLook:()=>void;stale:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
  const [slots,setSlots]=useState(empty),[selected,select]=useState(""),[query,search]=useState(""),[error,setError]=useState(false);
  const [active,activate]=useState(-1);
@@ -140,6 +141,7 @@ export function RoomInventory({data,open,hidden,show,close,stale,resumeLook}:{da
   <div className="ri-bottom">
    <div className="ri-info">
     <strong>{moving?moving.name:item?item.name+(item.weight!==undefined?" · "+kg(item.weight):""):"Hotbar"}</strong>
+    {item&&supplyActions[item.good]&&<button className="ri-use" disabled={stale} onClick={()=>useSupply(item.good)}>{supplyActions[item.good]}</button>}
     {item&&slots.includes(item.key)&&<button onClick={()=>save(slots.map(k=>k===item.key?"":k))}>Unpin</button>}
     {item&&<button onClick={()=>select("")}>Deselect</button>}
    </div>

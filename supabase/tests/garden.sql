@@ -13,10 +13,10 @@ begin
  r:=public.property_garden(bid);
  if jsonb_array_length(r->'slots') is distinct from 6 then raise exception 'Missing pots %',r;end if;
  if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'place',0,100)?'error' then raise exception 'free pot';end if;
- for i in 1..5 loop
-  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,(array['plant-pot','soil','blackwater-seed','watering-can','drying-rack'])[i]);
-  if r?'error' then raise exception 'supply % %',i,r;end if;
- end loop;
+ if not public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'plant-pot')?'error' then raise exception 'room purchase allowed';end if;
+ insert into public.game_inventory(season_id,player_id,good_id,quantity)
+ select s,u,id,1 from public.game_goods where id in ('plant-pot','soil','blackwater-seed','watering-can','drying-rack');
+ perform game_private.inventory_sync(s,u);
  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'place-rack',200,100);
  if r?'error' then raise exception 'rack placement %',r;end if;
  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'move-rack',220,100);
@@ -42,7 +42,10 @@ begin
   if i=5 then
    update game_private.garden_slots set ready_at=now() where building_id=bid;
    if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'missing scissors';end if;
-   r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'scissors');
+
+ insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'scissors',1);
+ perform game_private.inventory_sync(s,u);
+ r:=public.property_garden(bid);
    if r?'error' then raise exception 'scissors %',r;end if;
   end if;
   if i=4 then
@@ -73,7 +76,10 @@ begin
  if q?'error' or not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'rack %',q;end if;
  update game_private.garden_racks set started=array[now()-interval '6 minutes'] where building_id=bid;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'missing white bag';end if;
- q:=public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'white-bag');
+
+ insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'white-bag',10);
+ perform game_private.inventory_sync(s,u);
+ q:=public.property_garden(bid);
  r:=public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag');
  if (select quantity from public.game_inventory where player_id=u and good_id='white-bag') is distinct from 9 then raise exception 'bag consumption';end if;
  if (select quantity from public.game_inventory where player_id=u and good_id='scissors') is distinct from 1 then raise exception 'reusable scissors';end if;
@@ -82,7 +88,10 @@ begin
  if (select quantity from public.game_inventory where player_id=u and good_id='bagged-bud') is distinct from 1 then raise exception 'bag count';end if;
  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'take-rack');
  if r?'error' or (select quantity from public.game_inventory where player_id=u and good_id='drying-rack') is distinct from 1 then raise exception 'rack return %',r;end if;
- q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'large-bag');
+
+ insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'large-bag',1);
+ perform game_private.inventory_sync(s,u);
+ q:=public.property_garden(bid);
  if q?'error' then raise exception 'large bag %',q;end if;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'pack')?'error' then raise exception 'underfilled';end if;
  update public.game_inventory set quantity=8 where season_id=s and player_id=u and good_id='bagged-bud';

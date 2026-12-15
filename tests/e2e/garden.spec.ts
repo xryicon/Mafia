@@ -28,20 +28,32 @@ for(const [id,count] of [[1,6],[2,2]]){
    return r.fulfill({json:{now:new Date(),slots,rack}});
   });
   await page.setViewportSize(id===1?{width:1200,height:910}:{width:390,height:844});
+  await page.route("**/rpc/inventory_state",async route=>{
+   const response=await route.fetch(),data=await response.json();
+   for(const [id,name] of [["plant-pot","Plant pot"],["soil","Soil sack"],["blackwater-seed","Blackwater seed"]]){
+    data.goods.push({id,name,category:"materials",weight_grams:50});
+    data.carried.push({good_id:id,quantity:1});
+   }
+   await route.fulfill({response,json:data});
+  });
+  async function inventoryAction(name:string,action:string){
+   await page.keyboard.press("i");
+   const dialog=page.getByRole("dialog",{name:"Inventory",exact:true});
+   await dialog.getByRole("button",{name:new RegExp(name)}).click();
+   await dialog.getByRole("button",{name:action,exact:true}).click();
+   await expect(dialog).toBeHidden();
+  }
   await page.goto("/warehouses?enter=cccccccc-6000-4000-8000-00000000000"+id);
   await page.getByRole("button",{name:/Place pot/}).waitFor();
   await page.getByRole("button",{name:"Room menu"}).click();
-  for(const name of ["plant pot","drying rack","watering can","soil sack","blackwater seed"]){
-   await expect(page.getByRole("button",{name:"Buy "+name})).toBeVisible();
-  }
-  await page.getByRole("button",{name:/Buy scissors/}).click();
-  await expect(page.locator(".wh-use")).toContainText("Scissors added");
+  await expect(page.getByRole("button",{name:/^Buy /})).toHaveCount(0);
+  await page.getByRole("button",{name:"Room menu"}).click();
   await page.getByRole("button",{name:/Place drying rack/}).click();
   await expect(page.locator(".wh-use")).toContainText("Place here");
   await page.keyboard.press("e");
   await page.getByRole("button",{name:/Pick up rack/}).click();
   await expect(page.locator(".wh-use")).toContainText("Returned");
-  await page.getByRole("button",{name:/Place pot/}).click();
+  await inventoryAction("Plant pot","Place pot");
   const use=page.locator(".wh-use");
   await expect(use).toContainText("Place here");
   await page.keyboard.press("e");
@@ -52,7 +64,8 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.keyboard.press("Escape");
   for(const name of ["Add soil","Plant seed","Water seedling","Water plant"]){
    await expect(use).toContainText(name,{timeout:10000});
-   await use.click();
+   if(name==="Add soil"||name==="Plant seed")await inventoryAction(name==="Add soil"?"Soil sack":"Blackwater seed",name);
+   else await use.click();
   }
   await expect(use).toContainText(buds+" left");
   const first=await use.textContent();

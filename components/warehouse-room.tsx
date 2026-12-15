@@ -6,7 +6,6 @@ import "./warehouse-room.css";
 import {createClient} from "@/lib/supabase/client";
 import {useRouter} from "next/navigation";
 import dynamic from "next/dynamic";
-import {supplies} from "@/lib/garden-supplies";
 import type {PotControls,PotHint} from "./garden-scene";
 const RoomPanel=dynamic(()=>import("./warehouse-panel"),{loading:()=> <div role="status" className="wh-opening">Opening…</div>});
 import {GameIcon} from "./game-icon";
@@ -205,10 +204,6 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
    {store.station_space?<button className="wh-craft-button" onClick={()=>useObject("Craft items")}>Craft items</button>:<StationInstall store={{...store,used}}/>}
    <button disabled={progress<1||pot.placing} onClick={()=>move()}>Arrange room</button>
    {progress>=1&&!pot.placing&&<>
-    {Object.entries(supplies).map(([id,[name,price]])=><button key={id} onClick={()=>{setMenu(false);pots.current?.command(id);}}>Buy {name.toLowerCase()} · ${price}</button>)}
-    <button onClick={()=>{setMenu(false);pots.current?.command("scissors");}}>Buy scissors · $50</button>
-    <button onClick={()=>{setMenu(false);pots.current?.command("white-bag");}}>Buy 10 white bags · $10</button>
-    <button onClick={()=>{setMenu(false);pots.current?.command("large-bag");}}>Buy large bag · $30</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("pack");}}>Pack 8 sealed packets</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("unpack");}}>Unpack large bag</button>
    </>}
@@ -216,7 +211,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   </footer>
   {moving&&<RoomEditor storage={moving==="rack"} status={status} act={placementAction}/>}
  </main>
- <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={pot.placing||!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
+ <RoomInventory useSupply={id=>{closePanel();pots.current?.command(id)}} data={bag} stale={stale} open={panel==="Inventory"} hidden={pot.placing||!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
  {panel&&panel!=="Inventory"&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 

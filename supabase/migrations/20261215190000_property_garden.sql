@@ -52,7 +52,7 @@ begin
   if not game_private.rate('garden',45) then raise exception 'Wait a moment before trying again.';end if;
   loc:=game_private.travel_state();
   if (loc->>'jailed')::boolean or loc->'journey'<>'null'::jsonb then raise exception 'Unavailable while travelling or jailed.';end if;
-  if p_action in ('plant-pot','soil','blackwater-seed','watering-can','drying-rack','place-rack','move-rack','take-rack','hang','bag','scissors','white-bag','large-bag','pack','unpack') then
+  if p_action in ('place-rack','move-rack','take-rack','hang','bag','pack','unpack') then
    if p_token is distinct from rack.token then raise exception 'Refresh the drying rack.';end if;
    perform set_config('game.reason','Drying rack '||p_action,true);
    perform set_config('game.inventory_request',rack.token::text,true);
@@ -64,7 +64,7 @@ begin
     if exists(select from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and stage>0 and abs(x-p_x)<80 and abs(z-p_z)<125) then raise exception 'Keep the pots clear.';end if;
     if rack.x is null then
      update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='drying-rack' and quantity>0;
-     if not found then raise exception 'Buy or carry a drying rack first.';end if;
+     if not found then raise exception 'Carry a drying rack first.';end if;
     end if;
     rack.x:=p_x;rack.z:=p_z;
    elsif p_action='take-rack' then
@@ -83,10 +83,6 @@ begin
     update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='packed-bag' and quantity>0;
     if not found then raise exception 'Carry a packed bag first.';end if;
     insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'large-bag',1),(s,u,'bagged-bud',8)
-     on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
-   elsif p_action in ('plant-pot','soil','blackwater-seed','watering-can','drying-rack','scissors','white-bag','large-bag') then
-    perform game_private.district_wallet(u,case when p_action='plant-pot' then -25 when p_action='soil' then -15 when p_action='blackwater-seed' then -10 when p_action='watering-can' then -35 when p_action='drying-rack' then -100 when p_action='scissors' then -50 when p_action='large-bag' then -30 else -10 end,'Property supplies');
-    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,p_action,case when p_action='white-bag' then 10 else 1 end)
      on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
    elsif p_action='hang' then
     if cardinality(rack.started)>=8 then raise exception 'Rack full.';end if;
@@ -125,7 +121,7 @@ begin
    if abs(rack.x-p_x)<80 and abs(rack.z-p_z)<125 then raise exception 'Keep the rack clear.';end if;
    if p_action='place' then
     update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='plant-pot' and quantity>0;
-    if not found then raise exception 'Buy or carry a plant pot first.';end if;
+    if not found then raise exception 'Carry a plant pot first.';end if;
     perform game_private.inventory_sync(s,u);
    end if;
    if exists(select from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot<>p_slot and stage>0 and (x-p_x)^2+(z-p_z)^2<8100)

@@ -1,5 +1,4 @@
 import {overlap,type Rect} from "@/lib/room-layout";
-import {supplies} from "@/lib/garden-supplies";
 import {dryingRack,type RackState} from "./garden-rack";
 import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -144,12 +143,8 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    if(action!=="read"){
     placing=-1;active=i;start=performance.now();animation=i<0||action==="take-pot"?"":action;
     refresh();
-    if(supplies[action])tell(supplies[action][0]+" added to inventory");
     if(action==="take-rack"||action==="take-pot")tell("Returned to inventory");
     window.dispatchEvent(new Event("blackwater:game"));
-    if(action==="scissors")tell("Scissors added to inventory");
-    if(action==="white-bag")tell("10 white bags added to inventory");
-    if(action==="large-bag")tell("Large canvas bag added to inventory");
     if(action==="pack")tell("Packed 8 sealed packets");
     if(action==="unpack")tell("Returned 8 packets and your empty bag");
     if(action==="bag")tell("Bagged bud added to inventory");
@@ -188,7 +183,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  function command(key:string){
   until=0;
   if(key==="Escape"){placing=-1;return;}
-  if(busy||animation)return;
+  if(busy||animation){tell("Wait for the current action to finish");return;}
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
   if(placing>=0&&key!=="KeyE")return;
   if(key==="KeyG"){
@@ -200,7 +195,16 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    if(key==="KeyR"&&rackState?.x!=null){tell("Aim at your rack and press M to move it");return;}
    placing=slots.length;valid=false;aim();return;
   }
-  if(supplies[key]||["scissors","white-bag","large-bag","pack","unpack"].includes(key)){void request(key);return;}
+  if(key==="plant-pot")key="KeyP";
+  if(key==="drying-rack")key="KeyR";
+  if(key==="soil"||key==="blackwater-seed"){
+   const fill=key==="soil";
+   if(target<0||atRack||slots[target].stage!==(fill?1:2)){
+    tell(fill?"Aim at an empty pot":"Aim at a pot filled with soil");return;
+   }
+   void request(fill?"fill":"plant",target);return;
+  }
+  if(["pack","unpack"].includes(key)){void request(key);return;}
   if(key==="KeyB"&&target>=0&&bud>=0){
    for(let k=1;k<=slots[target].buds;k++){
     const next=(bud+k)%slots[target].buds;
