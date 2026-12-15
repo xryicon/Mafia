@@ -9,13 +9,17 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.addInitScript(()=>{
    for(const key of ["drawElements","drawArrays","drawArraysInstanced","drawElementsInstanced"])Object.defineProperty(WebGL2RenderingContext.prototype,key,{value:()=>{}});
   });
-  const slots=Array.from({length:count},()=>({stage:0,x:0,z:0,ready:new Date(),token:"test"}));
+  const slots=Array.from({length:count},()=>({stage:0,picked:0,x:0,z:0,ready:new Date(),token:"test"}));
   await page.route("**/rpc/property_garden",r=>{
-   const {p_action:a,p_slot:i,p_x:x,p_z:z}=r.request().postDataJSON();
+   const {p_action:a,p_slot:i,p_x:x,p_z:z,p_bud:bud}=r.request().postDataJSON();
    if(a!=="read"){
     const s=slots[i-1];
     if(a==="place"||a==="move"){s.x=x;s.z=z;}
-    if(a!=="move")s.stage=s.stage===5?1:s.stage+1;
+    if(a==="harvest"){
+     expect(s.picked&(1<<bud)).toBe(0);
+     s.picked|=1<<bud;
+     if(s.picked===255){s.stage=1;s.picked=0;}
+    }else if(a!=="move")s.stage++;
    }
    return r.fulfill({json:{now:new Date(),slots}});
   });
@@ -30,14 +34,24 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.keyboard.press("m");
   await expect(use).toContainText("Place here");
   await page.keyboard.press("Escape");
-  for(const name of ["Add soil","Plant seed","Water seedling","Water plant","Harvest"]){
+  for(const name of ["Add soil","Plant seed","Water seedling","Water plant"]){
    await expect(use).toContainText(name,{timeout:10000});
    await use.click();
   }
-  await expect(use).toContainText("3 Blackwater buds");
+  await expect(use).toContainText("8 left");
+  const first=await use.textContent();
+  await page.keyboard.press("b");
+  await expect(use).not.toHaveText(first!);
+  await use.click();
+  await expect(use).toContainText("7 left");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.reload();
   await page.getByRole("button",{name:/Place pot/}).waitFor();
+  for(let n=7;n>0;n--){
+   await expect(use).toContainText(n+" left");
+   await use.click();
+  }
+  await expect(use).toContainText("Last bud collected");
   await expect(use).toContainText("Add soil");
  });
 }

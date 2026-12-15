@@ -20,7 +20,21 @@ function dressGardenMesh(mesh:T.Mesh,maps:ReturnType<typeof gardenMaps>){
  const leaf=mat.name.startsWith("Jade");
  mesh.receiveShadow=true;
  mat.envMapIntensity=.55;
- if(leaf)mat.side=T.DoubleSide;
+ if(leaf||mat.name==="Silk"||mat.name==="Copper tips")mat.side=T.DoubleSide;
+ if(mat.name==="Silk")mat.emissive.setRGB(.14,.16,.065);
+ if(mat.name.startsWith("Calyx")){
+  mat.bumpMap=maps.relief;mat.bumpScale=.0008;mat.roughness=.76;
+  mat.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`
+    #include <color_fragment>
+    float grain=texture2D(bumpMap,vBumpMapUv).r;
+    float frost=smoothstep(.57,.665,grain);
+    float mottle=texture2D(bumpMap,vBumpMapUv*.12).r;
+    diffuseColor.rgb=mix(diffuseColor.rgb*(.33+grain*mottle*2.7),vec3(.69,.75,.49),frost*.86);
+   `);
+  };
+  return;
+ }
  if(!mesh.geometry.hasAttribute("uv"))return;
  const cloth=mat.name==="Jute";
  if(leaf)mat.map=maps.blade;
@@ -30,20 +44,25 @@ function dressGardenMesh(mesh:T.Mesh,maps:ReturnType<typeof gardenMaps>){
  mat.bumpMap=leaf?maps.blade:cloth?maps.linen:maps.relief;
  mat.bumpScale=leaf?.00025:cloth?.0018:.00085;
  mat.roughnessMap=maps.relief;
- mat.roughness=leaf?.98:mat.metalness>.25?.63:1;
+ mat.roughness=leaf?1:mat.metalness>.25?.63:1;
 }
 
-type Slot={stage:number;token:string;ready:string;x:number;z:number};
+type Slot={picked:number;stage:number;token:string;ready:string;x:number;z:number};
 export type PotControls={command:(key:string)=>void};
-export type PotHint={label:string;placing:boolean;target:boolean;free:boolean};
+export type PotHint={budding?:boolean;label:string;placing:boolean;target:boolean;free:boolean};
 const actions=["place","fill","plant","water","water","harvest"];
-const labels=["Place pot","Add soil · $25","Plant seed","Water seedling","Water plant","Harvest ×3"];
+const labels=["Place pot","Add soil · $25","Plant seed","Water seedling","Water plant","Pick bud"];
 
 export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,aim:()=>void){
  const root=new T.Group();root.name="Property pots";scene.add(root);
  let slots:Slot[]=[],model:T.Group|undefined,disposed=false,busy=false,placing=-1,target=-1,offset=0;
  let x=0,z=0,valid=false,last="",notice="",until=0;
  const pots:T.Group[]=[];
+ let bud=-1,manual=-1,previous=-1;
+ const marker=new T.Mesh(new T.RingGeometry(.084,.088,48),new T.MeshBasicMaterial({color:0xffdd94,transparent:true,opacity:.9,depthTest:false,depthWrite:false}));
+ marker.visible=false;marker.renderOrder=20;root.add(marker);
+ const point=new T.Vector3(),delta=new T.Vector3();
+ function center(flower:T.Object3D){return flower.localToWorld(point.set(0,.135,0));}
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
  const maps=gardenMaps();
  const green=new T.MeshBasicMaterial({color:0x9fe0bb,transparent:true,opacity:.58,depthWrite:false});
@@ -84,7 +103,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(busy||disposed)return;
   busy=true;
   try{
-   const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:slots[i]?.token??null,p_x:x,p_z:z});
+   const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:slots[i]?.token??null,p_x:x,p_z:z,p_bud:action==='harvest'?bud:null});
    if(disposed)return;
    if(error||data?.error||!data?.slots){if(action!=="read"){placing=-1;setTimeout(()=>void request(),100);}
     if(action!=="read")tell(data?.error||"Could not save. Check the pot again.");return;}
@@ -92,7 +111,10 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    if(action!=="read"){
     placing=-1;active=i;start=performance.now();animation=action;
     window.dispatchEvent(new Event("blackwater:game"));
-    if(action==="harvest")tell("3 Blackwater buds collected");
+    if(action==="harvest"){
+     animation="";manual=-1;
+     if(slots[i].stage===1)tell("Last bud collected · Pot empty");
+    }
    }
   }catch{if(action!=="read")tell("Connection interrupted. Check the pot again.");}
   finally{busy=false;}
@@ -100,7 +122,9 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  void request();
  const poll=setInterval(()=>{if(!document.hidden&&!animation&&placing<0)void request();},20000);
  function disposeMeshes(obj:T.Object3D){obj.traverse(n=>{if(n instanceof T.Mesh){n.geometry.dispose();n.material.dispose();}});}
- new GLTFLoader().load("/art/garden.glb",({scene:asset})=>{
+ const loader=new GLTFLoader();
+ Promise.all([loader.loadAsync("/art/garden.glb"),loader.loadAsync("/art/garden/flowers.glb")]).then(([{scene:asset},{scene:flowers}])=>{
+  asset.getObjectByName("Bloom")!.add(...flowers.children);
   if(disposed){disposeMeshes(asset);return;}
   model=asset;
   asset.traverse(n=>{if(n instanceof T.Mesh){
@@ -110,18 +134,25 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   preview.traverse(n=>{if(n instanceof T.Mesh)n.material=green;});ghost.add(preview);
   for(const name of ["Can","Sack"])tools.add(asset.getObjectByName(name)!.clone());
   sync();
- },undefined,()=>tell("Pot artwork unavailable"));
+ }).catch(()=>tell("Pot artwork unavailable"));
  function command(key:string){
   if(key==="Escape"){placing=-1;return;}
   if(busy||animation)return;
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
+  if(key==="KeyB"&&target>=0&&bud>=0){
+   for(let k=1;k<=8;k++){
+    const next=(bud+k)%8;
+    if(!(slots[target].picked&(1<<next))){manual=bud=next;break;}
+   }
+   return;
+  }
   if(key==="KeyP"||key==="KeyM"){
    if(placing>=0){placing=-1;return;}
    placing=key==="KeyM"?target:slots.findIndex(s=>!s.stage);
    if(placing>=0){valid=false;aim();}else tell("No empty pots");
   }else if(key==="KeyE"){
    if(placing>=0){if(valid)void request(slots[placing].stage?"move":"place",placing);}
-   else if(target>=0&&Date.parse(slots[target].ready)<=Date.now()+offset)void request(actions[slots[target].stage],target);
+   else if(target>=0&&(slots[target].stage!==5||bud>=0)&&Date.parse(slots[target].ready)<=Date.now()+offset)void request(actions[slots[target].stage],target);
   }
  }
  const direction=new T.Vector3(),temp=new T.Object3D(),tip=new T.Vector3();
@@ -146,12 +177,32 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
     const bloom=o.getObjectByName("Bloom");
     if(bloom)for(const flower of bloom.children){
      if(!flower.name.startsWith("Flower"))continue;
+     flower.visible=!(slots[i].picked&(1<<Number(flower.name.slice(6))));
      const size=.21+.79*T.MathUtils.smoothstep(progress,0,1);
      flower.scale.set(size,size**.76,size);
     }
    }
    if(!reduced)for(const child of o.children)if(child.name.startsWith("Growth"))child.rotation.y=.035*Math.sin(now*.0016+i+Number(child.name.slice(-1)));
   });
+  if(target!==previous){manual=-1;previous=target;}
+  marker.visible=false;bud=-1;
+  const ripe=target>=0&&placing<0&&slots[target].stage===5&&Date.parse(slots[target].ready)<=Date.now()+offset&&!animation;
+  if(ripe){
+   const bloom=pots[target].getObjectByName("Bloom")!;
+   let score=-Infinity;
+   for(const flower of bloom.children){
+    if(!flower.visible||!flower.name.startsWith("Flower"))continue;
+    const index=Number(flower.name.slice(6));
+    delta.copy(center(flower)).sub(p);
+    const alignment=delta.normalize().dot(direction);
+    if(index===manual||alignment>score){
+     score=index===manual?2:alignment;bud=index;
+     marker.position.copy(point);
+    }
+   }
+   marker.visible=bud>=0;
+   marker.quaternion.copy(eye.quaternion);
+  }
   const t=reduced?1:Math.min(1,(now-start)/1550);
   tools.visible=drops.visible=false;
   if(animation&&pots[active]){
@@ -175,16 +226,16 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    for(const node of pot.children){
     const level=["Growth0","Growth1","Growth2","Bloom"].indexOf(node.name);
     if(level<0)continue;
-    if(animation==="harvest"||slots[active].stage===3+Math.min(level,2)&&animation!=="move"){
-     const v=animation==="harvest"?1-t:t;
+    if(slots[active].stage===3+Math.min(level,2)&&animation!=="move"){
+     const v=t;
      node.visible=true;node.scale.setScalar(Math.max(.001,v));node.position.y=(.685+.38*Math.min(level,2))*(1-v);
     }
    }
    if(t>=1){animation="";sync();}
   }
   const s=slots[target],left=s?Math.max(0,Math.ceil((Date.parse(s.ready)-Date.now()-offset)/1000)):0;
-  const label=now<until?notice:animation?"":placing>=0?valid?"Place here":"Choose clear floor":s?labels[s.stage]+(left?" · "+duration(left):""):"";
-  const state={label,placing:placing>=0,target:target>=0&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
+  const label=now<until?notice:animation?"":placing>=0?valid?"Place here":"Choose clear floor":s&&bud>=0?"Pick bud "+(bud+1)+" · "+(8-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
+  const state={label,budding:bud>=0,placing:placing>=0,target:target>=0&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
   const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
  }
  return {command,update,blocked:(x:number,z:number)=>slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),

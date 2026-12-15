@@ -14,7 +14,7 @@ begin
  if jsonb_array_length(r->'slots') is distinct from 6 then raise exception 'Missing pots %',r;end if;
  for i in 1..6 loop
   q:=r;
-  r:=public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,(array['place','fill','plant','water','water','harvest'])[i],0,100);
+  r:=public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,(array['place','fill','plant','water','water','harvest'])[i],0,100,0);
   if r?'error' then raise exception 'Garden stage % %',i,r;end if;
   if i=1 then
    if not public.property_garden(bid,2,(r#>>'{slots,1,token}')::uuid,'place',0,100)?'error' then raise exception 'overlap';end if;
@@ -27,8 +27,16 @@ begin
    update game_private.garden_slots set ready_at=now() where building_id=bid;
   end if;
  end loop;
- if not public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,'harvest')?'error' then raise exception 'duplicate';end if;
- if (select quantity from public.game_inventory where player_id=u and good_id='blackwater-bud') is distinct from 3 then raise exception 'incorrect reward';end if;
+ if not public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'duplicate';end if;
+ if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'already picked';end if;
+ for i in reverse 7..1 loop
+  r:=public.property_garden(bid);
+  if (r#>>'{slots,0,stage}')::int<>5 then raise exception 'plant lost';end if;
+  r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,i);
+  if r?'error' then raise exception 'pick % %',i,r;end if;
+ end loop;
+ if (r#>>'{slots,0,stage}')::int<>1 or (r#>>'{slots,0,picked}')::int<>0 then raise exception 'did not reset';end if;
+ if (select quantity from public.game_inventory where player_id=u and good_id='blackwater-bud') is distinct from 8 then raise exception 'incorrect reward';end if;
  perform set_config('request.jwt.claim.sub',other::text,true);perform public.game_state();
  if not public.property_garden(bid)?'error' then raise exception 'unauthorized';end if;
 end$$;

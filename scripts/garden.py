@@ -93,16 +93,16 @@ finish('Can')
 for level in range(3):
  base=.685+level*.38
  line([(0,0,base),(0,0,base+.405)],.017-level*.003,leaves[1])
- for j in range(12 if level!=2 else 8):
-  a=j*2.4+level;z=base+.05+j*.028;reach=(.44+.26*level-.16*level**2)*random.uniform(.71,1.14)
+ for j in range(15 if level!=2 else 12):
+  a=j*2.4+level;z=base+.05+j*.024;reach=(.51+.25*level-.16*level**2)*random.uniform(.71,1.14)
   center=Vector((cos(a)*reach*.52,sin(a)*reach*.52,z+.135))
   line([(0,0,z),center],.007,leaves[1])
   for k in range(-3,4):
    angle=a+k*.465;axis=Vector((cos(angle),sin(angle),0));side=Vector((-sin(angle),cos(angle),0));length=reach*(1.02-.17*abs(k));v=[]
    twist=random.uniform(-.45,.45);tilt=random.uniform(-.21,.38);bend=random.uniform(.9,1.36)
    for i in range(29):
-    t=i/28;w=sin(pi*t)**.76*length*(.118 if i%2 else .089)
-    p=center+axis*length*t+Vector((0,0,length*((.59+tilt)*t-bend*.8*t*t)+.06*t))
+    t=i/28;w=sin(pi*t)**.76*length*(.079 if i%2 else .059)
+    p=center+axis*length*t+Vector((0,0,length*((.59+tilt)*t-bend*1.14*t*t)+.06*t))
     lateral=side*w+Vector((0,0,w*(twist+sin(7*t)*.19)))
     v.extend([p-lateral,p+Vector((0,0,w*.29)),p+lateral])
    if k==0:line([v[i*3+1] for i in range(19)],.0018,leaves[2])
@@ -110,36 +110,67 @@ for level in range(3):
    for face in o.data.polygons:face.use_smooth=True
  finish('Growth'+str(level))
 # Flowering branches and their local attachment points.
-tips=[Vector((0,0,1.828))]
+tips=[Vector((0,0,1.98))]
+line([(0,0,1.79),(0,0,2.01)],.012,leaves[0])
+for j in range(24):
+ a=j*2.4;axis=Vector((cos(a),sin(a),0));side=Vector((-sin(a),cos(a),0));v=[]
+ length=.31-j*.005
+ for k in range(25):
+  t=k/24;w=sin(pi*t)**.84*(.015 if k%2 else .011)
+  pt=axis*t*length+Vector((0,0,1.74+.011*j+.11*t-.17*t*t))
+  v.extend([pt-side*w,pt+Vector((0,0,.004)),pt+side*w])
+ o=mesh(v,[(i,i+3,i+4,i+1) for i in range(72) if i%3!=2],random.choice(leaves))
+ texture(o,[(i%3*.5,i//3/24) for i in range(75)])
 for j in range(7):
  a=j*2*pi/7+.24
  reach=.43+.075*sin(j*4.3)
- end=Vector((cos(a)*reach,sin(a)*reach,1.53+.15*sin(j*4.3)))
+ end=Vector((cos(a)*reach,sin(a)*reach,1.62+.23*sin(j*4.3)))
  tips.append(end)
  line([(0,0,1.445),end*.7+Vector((0,0,.37)),end],.009,leaves[0])
+ for l in range(8):
+  axis=Vector((cos(a+l*.78),sin(a+l*.78),0));side=Vector((-axis.y,axis.x,0));v=[]
+  length=random.uniform(.22,.38)
+  for n in range(23):
+   t=n/22;w=sin(pi*t)**.75*(.022 if n%2 else .016)
+   point=end+axis*length*t+Vector((0,0,.065*t-.22*t*t))
+   v.extend([point-side*w,point+Vector((0,0,w*.3)),point+side*w])
+  o=mesh(v,[(i,i+3,i+4,i+1) for i in range(66) if i%3!=2],random.choice(leaves))
+  texture(o,[(i%3*.5,i//3/22) for i in range(69)])
 finish('Branches')
-amber=material('Copper tips',(.88,.273,.036))
+amber=material('Copper tips',(.77,.32,.041))
+silk=material('Silk',(.83,.88,.59),0,.46)
 budm=[material('Calyx'+str(i),c) for i,c in enumerate([(.046,.124,.021),(.1,.22,.043),(.19,.28,.09),(.34,.42,.19)])]
 for j,c in enumerate(tips):
- size=1.14 if j==0 else .69+.26*random.random()
- for i in range(85):
-  t=i/85;a=i*2.39996+random.uniform(-.45,.45);axis=Vector((cos(a),sin(a),0));side=Vector((-sin(a),cos(a),0))
-  width=(.038+.014*sin(t*pi))*(1-t**2)**.42*random.uniform(.79,1.19)
-  pos=axis*width+Vector((0,0,.25*t))
+ size=1.25 if j==0 else .87+.25*random.random()
+ for i in range(124):
+  t=i/124;a=i*2.39996+random.uniform(-.45,.45);axis=Vector((cos(a),sin(a),0));side=Vector((-sin(a),cos(a),0))
+  width=(.044+.009*sin(t*pi*5))*(1-t**2)**.61*random.uniform(.75,1.27)
+  pos=axis*width+Vector((.008*sin(12*t),.011*cos(8*t),.29*t+random.uniform(-.011,.011)))
   v=[]
-  for h,r in [(0,.005),(.015,.016),(.031,.018),(.044,.014),(.056,.001)]:
+  for h,r in [(0,.005),(.012,.017),(.026,.017),(.035,.011),(.041,.0001)]:
    for n in range(6):
     v.append((pos+axis*(h*.29+r*cos(n*pi/3))+side*r*sin(n*pi/3)+Vector((0,0,h)))*size)
   o=mesh(v,[(n,n-n%6+(n+1)%6,n-n%6+(n+1)%6+6,n+6) for n in range(24)],random.choice(budm))
+  texture(o,[(p.x*5+p.z*1.7,p.y*5+p.z*3.4) for p in v])
   for f in o.data.polygons:f.use_smooth=True
+  for strand in range(6):
+   root=(pos+axis*.017+Vector((0,0,.029)))*size
+   delta=(side*random.uniform(-.046,.046)+axis*random.uniform(.012,.036)+Vector((0,0,random.uniform(-.011,.065))))*size
+   curl=side*random.uniform(-.019,.019)
+   pts=[root,root+delta*.44+curl,root+delta*.78-curl*.4,root+delta]
+   v=[p+(side+axis*(strand-2)*.58)*sign*.00138*(1-.28*k) for k,p in enumerate(pts) for sign in (-1,1)]
+   mesh(v,[(0,1,3,2),(2,3,5,4),(4,5,7,6)],silk)
   if i%3!=0:
    p=(pos+axis*.02+Vector((0,0,.032)))*size
-   line([p,p+axis*.013+Vector((0,0,.012)),p+axis*.012+side*.01+Vector((0,0,.026)),p+side*.012+Vector((0,0,.032))],.0021,amber)
+   length=random.uniform(.026,.052)
+   points=[p+axis*(.016*sin(pi*t))+side*(.014*t*t)+Vector((0,0,t*length)) for t in (n/7 for n in range(8))]
+   v=[pos+side*sign*.002*(1-k/9) for k,pos in enumerate(points) for sign in (-1,1)]
+   mesh(v,[(n,n+1,n+3,n+2) for n in range(0,14,2)],amber)
   if i%3==0:
    v=[]
    for n in range(15):
-    u=n/14;w=.019*sin(u*pi)*(.73 if n%2 else 1)
-    point=(pos+axis*(.09-.048*t)*u+Vector((0,0,.014+.115*u-.051*u*u)))*size
+    u=n/14;w=.011*sin(u*pi)*(.73 if n%2 else 1)
+    point=(pos+axis*(.176-.115*t)*u+Vector((0,0,.014+.094*u-.096*u*u)))*size
     v.extend([point-side*w,point+Vector((0,0,w*.35)),point+side*w])
    o=mesh(v,[(n,n+3,n+4,n+1) for n in range(42) if n%3!=2],leaves[2])
    texture(o,[(n%3*.5,n//3/14) for n in range(45)])
@@ -174,4 +205,13 @@ b.data.objects['Branches'].parent=bloom
 for j,c in enumerate(tips):
  o=b.data.objects['Flower'+str(j)]
  o.parent=bloom;o.location=c
-b.ops.export_scene.gltf(filepath=os.path.abspath('public/art/garden.glb'),export_format='GLB',export_yup=True,export_all_vertex_colors=True)
+def export(filename):
+ b.ops.export_scene.gltf(filepath=os.path.abspath('public/art/'+filename+'.glb'),export_format='GLB',export_yup=True,use_selection=True,export_all_vertex_colors=True)
+b.ops.object.select_all(action='DESELECT')
+for j in range(len(tips)):
+ o=b.data.objects['Flower'+str(j)]
+ o.parent=None
+ o.select_set(True)
+export('garden/flowers')
+for o in b.context.scene.objects:o.select_set(not o.name.startswith('Flower'))
+export('garden')

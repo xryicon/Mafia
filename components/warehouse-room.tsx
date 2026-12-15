@@ -38,7 +38,7 @@ export function WarehouseRoom({store}:{store:Store}){
   const action=(e:KeyboardEvent)=>{
    if(e.key==="Escape")setMenu(false);
    if(!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
-    (e.code==="KeyP"||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target))){
+    (e.code==="KeyP"||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target))){
     e.preventDefault();pots.current?.command(e.code);return;
    }
    if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
@@ -97,6 +97,7 @@ export function WarehouseRoom({store}:{store:Store}){
    {pot.label&&<button className="wh-use" onClick={()=>pots.current?.command("KeyE")}><kbd>E</kbd>{pot.label}</button>}
    {(!locked||pot.placing||pot.target)&&<div className="wh-pots">
     {pot.placing?<button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button>:<>
+     {pot.budding&&<button onClick={()=>pots.current?.command("KeyB")}>Next bud · B</button>}
      {pot.target&&<button onClick={()=>pots.current?.command("KeyM")}>Move pot · M</button>}
      {pot.free&&<button onClick={()=>pots.current?.command("KeyP")}>Place pot · P</button>}
     </>}

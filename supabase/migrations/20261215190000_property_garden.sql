@@ -6,13 +6,13 @@ insert into public.game_season_valuations(season_id,good_id,unit_value) select i
 create table game_private.garden_slots(
  season_id uuid references public.game_seasons, player_id uuid references public.game_players,
  building_id uuid references public.game_district_buildings, slot int check(slot between 1 and 6),
- x integer,z integer,
+ x integer,z integer,picked int not null default 0 check(picked between 0 and 254),
  stage int not null default 0 check(stage between 0 and 5),token uuid not null default gen_random_uuid(),
  ready_at timestamptz not null default now(),primary key(season_id,player_id,building_id,slot));
 alter table game_private.garden_slots enable row level security;
 revoke all on game_private.garden_slots from public,anon,authenticated;
 
-create function public.property_garden(p_building uuid,p_slot int default 0,p_token uuid default null,p_action text default 'read',p_x int default null,p_z int default null)
+create function public.property_garden(p_building uuid,p_slot int default 0,p_token uuid default null,p_action text default 'read',p_x int default null,p_z int default null,p_bud int default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  u uuid:=auth.uid();s uuid; building jsonb; n int; g game_private.garden_slots; loc jsonb;
@@ -47,19 +47,22 @@ begin
   perform set_config('game.reason','Garden '||p_action,true);
   if g.stage=1 then perform game_private.district_wallet(u,-25,'Garden supplies');end if;
   if g.stage=5 then
+   if p_bud is null or p_bud not between 0 and 7 or (g.picked & (1 << p_bud))<>0 then raise exception 'Select an unpicked bud.';end if;
+   g.picked:=g.picked | (1 << p_bud);
    perform set_config('game.inventory_request',g.token::text,true);
-   insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'blackwater-bud',3)
+   insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'blackwater-bud',1)
    on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
    perform game_private.inventory_sync(s,u);
   end if;
-  update game_private.garden_slots set token=gen_random_uuid(),stage=case when g.stage=5 then 1 else g.stage+1 end,
+  update game_private.garden_slots set token=gen_random_uuid(),picked=case when g.picked=255 then 0 else g.picked end,
+   stage=case when g.picked=255 then 1 else least(5,g.stage+1) end,
    ready_at=clock_timestamp()+make_interval(secs=>case g.stage when 3 then 180 when 4 then 300 else 0 end)
    where season_id=s and player_id=u and building_id=p_building and slot=p_slot;
   end if;
  end if;
- return jsonb_build_object('now',clock_timestamp(),'slots',(select jsonb_agg(jsonb_build_object('x',x,'z',z,'stage',stage,'token',token,'ready',ready_at) order by slot) from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot<=n));
+ return jsonb_build_object('now',clock_timestamp(),'slots',(select jsonb_agg(jsonb_build_object('picked',picked,'x',x,'z',z,'stage',stage,'token',token,'ready',ready_at) order by slot) from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot<=n));
 exception when raise_exception then return jsonb_build_object('error',SQLERRM);
 end$$;
-revoke all on function public.property_garden(uuid,int,uuid,text,int,int) from public,anon;
-grant execute on function public.property_garden(uuid,int,uuid,text,int,int) to authenticated;
+revoke all on function public.property_garden(uuid,int,uuid,text,int,int,int) from public,anon;
+grant execute on function public.property_garden(uuid,int,uuid,text,int,int,int) to authenticated;
 notify pgrst,'reload schema';
