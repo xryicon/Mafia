@@ -1,0 +1,1 @@
+export const supplies:Record<string,[string,number]>={"plant-pot":["Plant pot",25],"soil":["Soil sack",15],"blackwater-seed":["Blackwater seed",10],"watering-can":["Watering can",35],"drying-rack":["Drying rack",100]};

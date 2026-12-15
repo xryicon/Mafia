@@ -6,6 +6,7 @@ import "./warehouse-room.css";
 import {createClient} from "@/lib/supabase/client";
 import {useRouter} from "next/navigation";
 import dynamic from "next/dynamic";
+import {supplies} from "@/lib/garden-supplies";
 import type {PotControls,PotHint} from "./garden-scene";
 const RoomPanel=dynamic(()=>import("./warehouse-panel"),{loading:()=> <div role="status" className="wh-opening">Opening…</div>});
 import {GameIcon} from "./game-icon";
@@ -109,7 +110,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
    if(moving)return;
    if(e.key==="Escape")setMenu(false);
    if(!e.defaultPrevented&&progress===1&&!failed&&!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
-    (e.code==="KeyP"||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
+    (e.code==="KeyP"||e.code==="KeyR"&&pot.rackFree||e.code==="KeyG"&&pot.pickup||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
     e.preventDefault();pots.current?.command(e.code);return;
    }
    if(!pot.placing&&e.code==="KeyM"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!panel&&progress===1&&!failed&&!document.querySelector("dialog[open]")){
@@ -130,7 +131,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
    const building=await loadInterior(store,report,live.current);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,live,control.current,pots,setPot);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,live,control.current,pots,setPot,refreshBag);
   }).catch(()=>{if(!disposed)setFailed(true);});
   return ()=>{disposed=true;stop?.();input.clear();};
  },[store.id,store.building_type,store.station_space,plan]);
@@ -184,7 +185,9 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
    {(!locked||pot.placing||pot.target)&&<div className="wh-pots">
     {pot.placing?<button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button>:<>
      {pot.budding&&<button onClick={()=>pots.current?.command("KeyB")}>Next bud · B</button>}
-     {pot.target&&<button onClick={()=>pots.current?.command("KeyM")}>Move pot · M</button>}
+     {pot.target&&<button onClick={()=>pots.current?.command("KeyM")}>Move {pot.rack?"rack":"pot"} · M</button>}
+     {pot.pickup&&<button onClick={()=>pots.current?.command("KeyG")}>Pick up {pot.rack?"rack":"pot"} · G</button>}
+     {pot.rackFree&&<button onClick={()=>pots.current?.command("KeyR")}>Place drying rack · R</button>}
      {pot.free&&<button onClick={()=>pots.current?.command("KeyP")}>Place pot · P</button>}
     </>}
    </div>}
@@ -201,7 +204,8 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
    {store.station_space?<button className="wh-craft-button" onClick={()=>useObject("Craft items")}>Craft items</button>:<StationInstall store={{...store,used}}/>}
    <button disabled={progress<1||pot.placing} onClick={()=>move()}>Arrange room</button>
-   {progress>=1&&<>
+   {progress>=1&&!pot.placing&&<>
+    {Object.entries(supplies).map(([id,[name,price]])=><button key={id} onClick={()=>{setMenu(false);pots.current?.command(id);}}>Buy {name.toLowerCase()} · ${price}</button>)}
     <button onClick={()=>{setMenu(false);pots.current?.command("scissors");}}>Buy scissors · $50</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("white-bag");}}>Buy 10 white bags · $10</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("large-bag");}}>Buy large bag · $30</button>

@@ -11,8 +11,11 @@ for(const [id,count] of [[1,6],[2,2]]){
   });
   const buds=id===1?4:8;
   const slots=Array.from({length:count},()=>({height:95,spread:110,buds,stage:0,picked:0,x:0,z:0,ready:new Date(),token:"test"}));
+  const rack={x:null as number|null,z:null as number|null,started:[],token:"rack"};
   await page.route("**/rpc/property_garden",r=>{
    const {p_action:a,p_slot:i,p_x:x,p_z:z,p_bud:bud}=r.request().postDataJSON();
+   if(a==="place-rack"||a==="move-rack"){rack.x=x;rack.z=z;}
+   if(a==="take-rack"){rack.x=null;rack.z=null;}
    if(a!=="read"&&i>0){
     const s=slots[i-1];
     if(a==="place"||a==="move"){s.x=x;s.z=z;}
@@ -22,14 +25,22 @@ for(const [id,count] of [[1,6],[2,2]]){
      if(s.picked===(1<<buds)-1){s.stage=1;s.picked=0;}
     }else if(a!=="move")s.stage++;
    }
-   return r.fulfill({json:{now:new Date(),slots,rack:{started:[],token:"rack"}}});
+   return r.fulfill({json:{now:new Date(),slots,rack}});
   });
   await page.setViewportSize(id===1?{width:1200,height:910}:{width:390,height:844});
   await page.goto("/warehouses?enter=cccccccc-6000-4000-8000-00000000000"+id);
   await page.getByRole("button",{name:/Place pot/}).waitFor();
   await page.getByRole("button",{name:"Room menu"}).click();
+  for(const name of ["plant pot","drying rack","watering can","soil sack","blackwater seed"]){
+   await expect(page.getByRole("button",{name:"Buy "+name})).toBeVisible();
+  }
   await page.getByRole("button",{name:/Buy scissors/}).click();
   await expect(page.locator(".wh-use")).toContainText("Scissors added");
+  await page.getByRole("button",{name:/Place drying rack/}).click();
+  await expect(page.locator(".wh-use")).toContainText("Place here");
+  await page.keyboard.press("e");
+  await page.getByRole("button",{name:/Pick up rack/}).click();
+  await expect(page.locator(".wh-use")).toContainText("Returned");
   await page.getByRole("button",{name:/Place pot/}).click();
   const use=page.locator(".wh-use");
   await expect(use).toContainText("Place here");

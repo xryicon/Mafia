@@ -1,3 +1,5 @@
+import {overlap,type Rect} from "@/lib/room-layout";
+import {supplies} from "@/lib/garden-supplies";
 import {dryingRack,type RackState} from "./garden-rack";
 import * as T from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -61,11 +63,11 @@ function dressGardenMesh(mesh:T.Mesh,maps:ReturnType<typeof gardenMaps>){
 import {condition,gardenVariants,sizePlant} from './garden-variants';
 type Slot={height:number;spread:number;buds:number;picked:number;stage:number;token:string;ready:string;x:number;z:number};
 export type PotControls={command:(key:string)=>void};
-export type PotHint={budding?:boolean;label:string;placing:boolean;target:boolean;free:boolean};
+export type PotHint={rack?:boolean;rackFree?:boolean;pickup?:boolean;budding?:boolean;label:string;placing:boolean;target:boolean;free:boolean};
 const actions=["place","fill","plant","water","water","harvest"];
-const labels=["Place pot","Add soil · $25","Plant seed","Water seedling","Water plant","Pick bud"];
+const labels=["Place pot","Add soil","Plant seed","Water seedling","Water plant","Pick bud"];
 
-export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,aim:()=>void){
+export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,aim:()=>void,occupied:(b:Rect)=>boolean,refresh:()=>void){
  const root=new T.Group();root.name="Property pots";scene.add(root);
  let slots:Slot[]=[],model:T.Group|undefined,disposed=false,busy=false,placing=-1,target=-1,offset=0;
  let x=0,z=0,valid=false,last="",notice="",until=0;
@@ -79,6 +81,11 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
  const maps=gardenMaps();
  let rack:ReturnType<typeof dryingRack>|undefined,rackState:RackState|undefined,atRack=false;
+ const rackPreview=new T.Group();root.add(rackPreview);
+ function intersects(b:Rect){
+  return (!!rack?.group.visible&&overlap(b,{x:rack.group.position.x,z:rack.group.position.z,w:.25,d:.83}))||
+   slots.some(s=>s.stage&&overlap(b,{x:s.x/100,z:s.z/100,w:.31,d:.31}));
+ }
  const scissors=new T.Group();scissors.visible=false;root.add(scissors);
  const cutPoint=new T.Vector3();
  let cutTime=-5000;
@@ -99,6 +106,10 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  let animation="",active=-1,start=0;
  function sync(){
   if(!model)return;
+  if(rack){
+   rack.group.visible=rackState?.x!=null;
+   if(rackState?.x!=null)rack.group.position.set(rackState.x/100,0,rackState.z!/100);
+  }
   slots.forEach((s,i)=>{
    if(!pots[i]){
     const pot=new T.Group();pot.scale.setScalar(.68);
@@ -131,7 +142,10 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
     if(action!=="read")tell(data?.error||"Could not save. Check the pot again.");return;}
    rackState=data.rack;slots=data.slots;offset=Date.parse(data.now)-Date.now();sync();
    if(action!=="read"){
-    placing=-1;active=i;start=performance.now();animation=i<0?"":action;
+    placing=-1;active=i;start=performance.now();animation=i<0||action==="take-pot"?"":action;
+    refresh();
+    if(supplies[action])tell(supplies[action][0]+" added to inventory");
+    if(action==="take-rack"||action==="take-pot")tell("Returned to inventory");
     window.dispatchEvent(new Event("blackwater:game"));
     if(action==="scissors")tell("Scissors added to inventory");
     if(action==="white-bag")tell("10 white bags added to inventory");
@@ -162,6 +176,9 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   rackAsset.traverse(n=>{if(n instanceof T.Mesh)dressGardenMesh(n,maps);});
   rack=dryingRack(rackAsset,asset.getObjectByName("Bloom")!,garage);
   root.add(rack.group);
+  const frame=rack.group.children[0].clone();
+  frame.traverse(n=>{if(n instanceof T.Mesh)n.material=green;});
+  rackPreview.add(frame);rackPreview.rotation.y=rack.group.rotation.y;
   scissors.add(...shears.children);
   const preview=asset.getObjectByName("Pot")!.clone();preview.scale.setScalar(.68);
   preview.traverse(n=>{if(n instanceof T.Mesh)n.material=green;});ghost.add(preview);
@@ -173,7 +190,17 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(key==="Escape"){placing=-1;return;}
   if(busy||animation)return;
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
-  if(["scissors","white-bag","large-bag","pack","unpack"].includes(key)){void request(key);return;}
+  if(placing>=0&&key!=="KeyE")return;
+  if(key==="KeyG"){
+   if(atRack)void request("take-rack");
+   else if(target>=0&&slots[target].stage===1)void request("take-pot",target);
+   return;
+  }
+  if(key==="KeyR"||key==="KeyM"&&atRack){
+   if(key==="KeyR"&&rackState?.x!=null){tell("Aim at your rack and press M to move it");return;}
+   placing=slots.length;valid=false;aim();return;
+  }
+  if(supplies[key]||["scissors","white-bag","large-bag","pack","unpack"].includes(key)){void request(key);return;}
   if(key==="KeyB"&&target>=0&&bud>=0){
    for(let k=1;k<=slots[target].buds;k++){
     const next=(bud+k)%slots[target].buds;
@@ -186,7 +213,8 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    placing=key==="KeyM"?target:slots.findIndex(s=>!s.stage);
    if(placing>=0){valid=false;aim();}else tell("No empty pots");
   }else if(key==="KeyE"){
-   if(placing>=0){if(valid)void request(slots[placing].stage?"move":"place",placing);}
+   if(placing===slots.length){if(valid)void request(rackState?.x!=null?"move-rack":"place-rack");}
+   else if(placing>=0){if(valid)void request(slots[placing].stage?"move":"place",placing);}
    else if(atRack&&rackState){
     const ready=Date.parse(rackState.started[0])+300000<=Date.now()+offset;
     if(ready||rackState.started.length<8)void request(ready?"bag":"hang");
@@ -205,10 +233,18 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   const reach=T.MathUtils.clamp(p.y/Math.max(.1,-direction.y),.85,3.8);
   x=Math.round((p.x+direction.x*reach)*100);z=Math.round((p.z+direction.z*reach)*100);
   const distance=Math.hypot(x-p.x*100,z-p.z*100);
-  valid=!(garage&&x< -88&&z>52)&&direction.y<-.3&&distance>=65&&distance<=175&&
+  const frame=placing>=0&&placing===slots.length;
+  const clear=placing>=0&&direction.y<-.3&&distance>=65&&distance<=175&&
+   !occupied({x:x/100,z:z/100,w:frame ? .25 : .31,d:frame ? .83 : .31});
+  valid=clear&&(frame?
+   (garage?x>=-180&&x<=90&&z>=-145&&z<=170:Math.abs(x)<=295&&Math.abs(z)<=790)&&
+    slots.every(s=>!s.stage||Math.abs(s.x-x)>=80||Math.abs(s.z-z)>=125)&&
+    (Math.abs(x-p.x*100)>=49||Math.abs(z-p.z*100)>=94):
+   (rackState?.x==null||Math.abs(rackState.x-x)>=80||Math.abs(rackState.z!-z)>=125)&&
    (garage?x>=-145&&x<=90&&z>=-165&&z<=215:Math.abs(x)<=295&&Math.abs(z)<=850)&&
-   slots.every((s,i)=>!s.stage||i===placing||Math.hypot(s.x-x,s.z-z)>=90);
-  ghost.visible=placing>=0;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
+   slots.every((s,i)=>!s.stage||i===placing||Math.hypot(s.x-x,s.z-z)>=90));
+  rackPreview.visible=frame;rackPreview.position.set(x/100,0,z/100);
+  ghost.visible=placing>=0&&!frame;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
   target=-1;let best=1.95;
   const clock=Date.now()+offset;
   pots.forEach((o,i)=>{
@@ -245,7 +281,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   });
   atRack=false;
   let rackLabel="";
-  if(rack&&rackState){
+  if(rack?.group.visible&&rackState){
    const times=rackState.started;
    rack.update(times,clock,reduced);
    delta.copy(rack.group.position).sub(p);delta.y=0;
@@ -316,9 +352,9 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   const s=slots[target],left=s?Math.max(0,Math.ceil((Date.parse(s.ready)-Date.now()-offset)/1000)):0;
   const care=s?["","Thirsty · Water","Dying · Water now","Clear dead plant"][condition(s,clock)]:"";
   const label=now<until?notice:animation?"":placing>=0?valid?"Place here":"Choose clear floor":rackLabel?rackLabel:care?care:s&&bud>=0?"Pick bud "+(bud+1)+" · "+(s.buds-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
-  const state={label,budding:bud>=0,placing:placing>=0,target:target>=0&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
+  const state={label,rack:atRack,rackFree:!!rack&&!!rackState&&rackState.x==null,pickup:atRack?!rackState?.started.length:s?.stage===1,budding:bud>=0&&!atRack,placing:placing>=0,target:(atRack||target>=0)&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
   const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
  }
- return {command,update,blocked:(x:number,z:number)=>(!!rack&&Math.abs(x-rack.group.position.x)<.49&&Math.abs(z-rack.group.position.z)<.94)||slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
+ return {command,update,intersects,blocked:(x:number,z:number)=>(!!rack?.group.visible&&Math.abs(x-rack.group.position.x)<.49&&Math.abs(z-rack.group.position.z)<.94)||slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
  dispose(){disposed=true;clearInterval(poll);scene.remove(root);plants.forEach(p=>variants.pose(p,0));variants.dispose();disposeMeshes(root);Object.values(maps).forEach(map=>map.dispose());shadow.material.map?.dispose();shadow.material.dispose();shadow.geometry.dispose();drops.dispose();water.dispose();dirt.dispose();}};
 }

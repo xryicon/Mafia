@@ -1,5 +1,5 @@
 import {placementPreview} from "./placement-preview";
-import {positions,footprint,distance,garageProps,obstacles,type Piece,type PlacementControl,offsets,type RoomLayout} from "@/lib/room-layout";
+import {positions,footprint,overlap,distance,garageProps,obstacles,type Piece,type PlacementControl,offsets,type RoomLayout} from "@/lib/room-layout";
 import {pendantRows,pendantColumns} from "./room-masonry";
 import {roomMotion} from "@/lib/room-motion";
 import {EffectComposer} from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -15,7 +15,7 @@ import {roomPots,type PotControls,type PotHint} from "./garden-scene";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
-export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:Awaited<ReturnType<typeof import('./waterfront').loadInterior>>,progress:(value:number)=>void,live:{current:RoomLayout},control:PlacementControl,controller:{current:PotControls|null},hint:(v:PotHint)=>void){
+export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:Awaited<ReturnType<typeof import('./waterfront').loadInterior>>,progress:(value:number)=>void,live:{current:RoomLayout},control:PlacementControl,controller:{current:PotControls|null},hint:(v:PotHint)=>void,refresh:()=>void){
  let plan=live.current;
  const {side:wall,rack,slide}=offsets(plan,s.building_type==="garage");
  const garage=s.building_type==="garage";
@@ -97,7 +97,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   yaw-=(e.clientX-x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-y)*.004,-1,1);
   x=e.clientX;y=e.clientY;
  };
- const garden=roomPots(scene,eye,garage,s.id,hint,()=>{pitch=-.78;});
+ const garden=roomPots(scene,eye,garage,s.id,hint,()=>{pitch=-.78;},b=>boxes.all.some(o=>overlap(o,b)),refresh);
  controller.current=garden;
  const motion=roomMotion();
  const down=(e:KeyboardEvent)=>{
@@ -123,7 +123,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  document.addEventListener("pointerlockchange",clear);
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
- const preview=placementPreview(scene,garage,building.objects,control);
+ const preview=placementPreview(scene,garage,building.objects,control,garden.intersects);
  function collision(value:RoomLayout){
   const at=positions(value,garage);
   const bench=footprint("bench",at.bench,garage),rack=footprint("rack",at.rack,garage);

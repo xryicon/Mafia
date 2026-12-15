@@ -12,6 +12,15 @@ begin
  insert into public.game_district_buildings(season_id,plot_id,building_type,owner_id,owner_type,construction_status,cost,ready_at) values(s,plot,'warehouse',u,'player','ready',3000,now()) returning id into bid;
  r:=public.property_garden(bid);
  if jsonb_array_length(r->'slots') is distinct from 6 then raise exception 'Missing pots %',r;end if;
+ if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'place',0,100)?'error' then raise exception 'free pot';end if;
+ for i in 1..5 loop
+  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,(array['plant-pot','soil','blackwater-seed','watering-can','drying-rack'])[i]);
+  if r?'error' then raise exception 'supply % %',i,r;end if;
+ end loop;
+ r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'place-rack',200,100);
+ if r?'error' then raise exception 'rack placement %',r;end if;
+ r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'move-rack',220,100);
+ if (r#>>'{rack,x}')::int is distinct from 220 then raise exception 'rack move';end if;
  for i in 1..6 loop
   q:=r;
   r:=public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,(array['place','fill','plant','water','water','harvest'])[i],0,100,0);
@@ -56,7 +65,11 @@ begin
  if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'revive')?'error' then raise exception 'dead revival';end if;
  r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'clear');
  if (r#>>'{slots,0,stage}')::int is distinct from 1 then raise exception 'clear';end if;
+ r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'take-pot');
+ if r?'error' or (select quantity from public.game_inventory where player_id=u and good_id='plant-pot') is distinct from 1 then raise exception 'pot return %',r;end if;
+ if exists(select from public.game_inventory where player_id=u and good_id in ('soil','blackwater-seed') and quantity>0) then raise exception 'consumption';end if;
  q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'hang');
+ if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'take-rack')?'error' then raise exception 'nonempty rack';end if;
  if q?'error' or not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'rack %',q;end if;
  update game_private.garden_racks set started=array[now()-interval '6 minutes'] where building_id=bid;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'missing white bag';end if;
@@ -67,6 +80,8 @@ begin
  if r?'error' or jsonb_array_length(r#>'{rack,started}')<>0 then raise exception 'bag failed %',r;end if;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'duplicate bag';end if;
  if (select quantity from public.game_inventory where player_id=u and good_id='bagged-bud') is distinct from 1 then raise exception 'bag count';end if;
+ r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'take-rack');
+ if r?'error' or (select quantity from public.game_inventory where player_id=u and good_id='drying-rack') is distinct from 1 then raise exception 'rack return %',r;end if;
  q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'large-bag');
  if q?'error' then raise exception 'large bag %',q;end if;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'pack')?'error' then raise exception 'underfilled';end if;
@@ -75,6 +90,8 @@ begin
  if r?'error' or not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'unpack')?'error' then raise exception 'packing %',r;end if;
  q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'unpack');
  if q?'error' or (select quantity from public.game_inventory where season_id=s and player_id=u and good_id='bagged-bud') is distinct from 8 or (select quantity from public.game_inventory where season_id=s and player_id=u and good_id='large-bag') is distinct from 1 then raise exception 'unpacking %',q;end if;
+ r:=public.market_auction_action('create',jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'good_id','drying-rack','quantity',1,'starting_bid',100,'duration_minutes',5));
+ if r?'error' or r->>'auction_id' is null then raise exception 'rack listing %',r;end if;
  perform set_config('request.jwt.claim.sub',other::text,true);perform public.game_state();
  if not public.property_garden(bid)?'error' then raise exception 'unauthorized';end if;
 end$$;
