@@ -135,6 +135,9 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
     window.dispatchEvent(new Event("blackwater:game"));
     if(action==="scissors")tell("Scissors added to inventory");
     if(action==="white-bag")tell("10 white bags added to inventory");
+    if(action==="large-bag")tell("Large canvas bag added to inventory");
+    if(action==="pack")tell("Packed 8 sealed packets");
+    if(action==="unpack")tell("Returned 8 packets and your empty bag");
     if(action==="bag")tell("Bagged bud added to inventory");
     if(action==="harvest"){
      cutTime=start;cutPoint.copy(marker.position);
@@ -170,7 +173,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(key==="Escape"){placing=-1;return;}
   if(busy||animation)return;
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
-  if(key==="scissors"||key==="white-bag"){void request(key);return;}
+  if(["scissors","white-bag","large-bag","pack","unpack"].includes(key)){void request(key);return;}
   if(key==="KeyB"&&target>=0&&bud>=0){
    for(let k=1;k<=slots[target].buds;k++){
     const next=(bud+k)%slots[target].buds;

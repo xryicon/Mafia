@@ -112,6 +112,9 @@ export function WarehouseRoom({store}:{store:Store}){
    {progress>=1&&<>
     <button onClick={()=>{setMenu(false);pots.current?.command("scissors");}}>Buy scissors · $50</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("white-bag");}}>Buy 10 white bags · $10</button>
+    <button onClick={()=>{setMenu(false);pots.current?.command("large-bag");}}>Buy large bag · $30</button>
+    <button onClick={()=>{setMenu(false);pots.current?.command("pack");}}>Pack 8 sealed packets</button>
+    <button onClick={()=>{setMenu(false);pots.current?.command("unpack");}}>Unpack large bag</button>
    </>}
    {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={{...store,used}}/>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>

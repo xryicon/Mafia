@@ -67,6 +67,14 @@ begin
  if r?'error' or jsonb_array_length(r#>'{rack,started}')<>0 then raise exception 'bag failed %',r;end if;
  if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'duplicate bag';end if;
  if (select quantity from public.game_inventory where player_id=u and good_id='bagged-bud') is distinct from 1 then raise exception 'bag count';end if;
+ q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'large-bag');
+ if q?'error' then raise exception 'large bag %',q;end if;
+ if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'pack')?'error' then raise exception 'underfilled';end if;
+ update public.game_inventory set quantity=8 where season_id=s and player_id=u and good_id='bagged-bud';
+ r:=public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'pack');
+ if r?'error' or not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'unpack')?'error' then raise exception 'packing %',r;end if;
+ q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'unpack');
+ if q?'error' or (select quantity from public.game_inventory where season_id=s and player_id=u and good_id='bagged-bud') is distinct from 8 or (select quantity from public.game_inventory where season_id=s and player_id=u and good_id='large-bag') is distinct from 1 then raise exception 'unpacking %',q;end if;
  perform set_config('request.jwt.claim.sub',other::text,true);perform public.game_state();
  if not public.property_garden(bid)?'error' then raise exception 'unauthorized';end if;
 end$$;

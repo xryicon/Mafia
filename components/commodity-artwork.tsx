@@ -2,6 +2,8 @@ import {GameIcon} from "@/components/game-icon";
 
 const commodityArt:Record<string,string>={
  "scissors":"/art/garden/scissors",
+ "large-bag":"/art/garden/large-bag",
+ "packed-bag":"/art/garden/packed-bag",
  "white-bag":"/art/garden/white-bag",
  "blackwater-bud":"/art/garden/blackwater-bud",
  "bagged-bud":"/art/garden/bagged-bud",

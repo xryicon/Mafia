@@ -49,9 +49,28 @@ lathe([(0,0),(.284,0),(.31,.006),(.32,.016),(.328,.043),(.33,.061),(.327,.068),(
 lathe([(.431,.563),(.442,.571),(.461,.576),(.472,.586),(.475,.6),(.476,.679),(.482,.686),(.487,.697),(.486,.71),(.479,.722),(.465,.729),(.412,.729),(.399,.723),(.393,.711),(.395,.693),(.401,.667),(.398,.646)],lip,n=96)
 for z,r in [(.534,.431),(.55,.434),(.599,.475),(.67,.476),(.1,.346)]:
  lathe([(r+.003*cos(i*pi/6),z+.003*sin(i*pi/6)) for i in range(13)],clay,n=96)
-for i in range(18):
- a=i*pi/9
- line([((.351+t*.075)*cos(a+.12*sin(t*pi)),(.351+t*.075)*sin(a+.12*sin(t*pi)),.13+.39*t) for t in (j/18 for j in range(19))],.0035,lip)
+# Thrown clay relief, slip-glazed waves, inset brass maker's stamps.
+glaze=material('Verdigris glaze',(.018,.087,.083),.17,.29)
+ivory=material('Bone slip',(.78,.56,.27),0,.41)
+lathe([(.475,.602),(.477,.607),(.477,.662),(.474,.668)],glaze,n=144)
+for z in [.606,.662]:
+ lathe([(.477+.0018*cos(i*pi/5),z+.0018*sin(i*pi/5)) for i in range(11)],ivory,n=128)
+def relief(a,z,r=0):
+ radius=.343+(z-.086)*.192+r
+ return (radius*cos(a),radius*sin(a),z)
+for sign in [-1,1]:
+ line([(.478*cos(a),.478*sin(a),.634+sign*.017*sin(a*24)) for a in (i*pi/384 for i in range(769))],.0023,ivory)
+for i in range(48):
+ a=i*pi/24
+ ball((.478*cos(a),.478*sin(a),.634),(.004,)*3,gold)
+for i in range(24):
+ a=i*pi/12
+ line([relief(a+.045*sin(t*pi),.121+.392*t,.001) for t in (j/18 for j in range(19))],.004,lip)
+ for sign in (-1,1):
+  line([relief(a+sign*.075*sin(t*pi),.405+.108*t,.004) for t in (j/14 for j in range(15))],.0026,glaze)
+for i in range(24):
+ a=i*pi/12
+ line([relief(a+.045*sin(t*pi),.134+.22*t,.004) for t in (j/18 for j in range(19))],.002,ivory)
 finish('Pot')
 lathe([(0,.6),(.398,.6),(.398,.665),(.32,.68),(0,.695)],soil)
 for i in range(530):
@@ -65,7 +84,11 @@ for z,r in [(.724,.289),(.703,.29),(.395,.32),(.125,.32)]:
  line([(r*cos(i*pi/64),.72*r*sin(i*pi/64),z) for i in range(129)],.005,sand)
 for i in range(70):
  a=i*2*pi/70;line([(.245*cos(a),.177*sin(a),.63),(.25*cos(a+.06),.18*sin(a+.06),.654)],.012,wood)
-for i in range(3):line([(0,-.243,.17),((i-1)*.09,-.243,.30),((i-1)*.09,-.243,.32)],.012,gold)
+for z in [.165,.348]:
+ for k in range(64):
+  line([(.329*cos(a),.238*sin(a),z) for a in ((k+t)*pi/32 for t in (0,.62))],.0023,sand)
+for side in [-1,1]:
+ line([(.12*side*t,-.19-.045*sin(t*pi),.634-.22*t) for t in (j/20 for j in range(21))],.006,wood)
 for i in range(110):
  a=random.random()*2*pi;r=.215*random.random()**.5;t=random.uniform(.008,.025)
  ball((cos(a)*r,sin(a)*r*.72,.745-.09*r),(t,t*.84,t*.73),random.choice([soil,soil,wood]))
@@ -89,6 +112,12 @@ for ring in range(1,5):
   ball((-.791+.755*r*cos(a),r*sin(a),.685+.654*r*cos(a)),(.005,)*3,soil)
 for z in [.134,.415]:
  lathe([(.293+.006*cos(i*pi/6),z+.007*sin(i*pi/6)) for i in range(13)],iron)
+for i in range(36):
+ a=2*pi*i/36
+ line([(.294*cos(a),.294*sin(a),z) for z in (.15,.397)],.0024,iron)
+for i in range(12):
+ a=pi*(11+.9*i)/32
+ line([((.29+.045*cos(t))*cos(a),.045*sin(t),.52+(.405+.045*cos(t))*sin(a)) for t in (k*pi/12 for k in range(25))],.002,gold)
 finish('Can')
 for level in range(3):
  base=.685+level*.38
@@ -109,8 +138,8 @@ for level in range(3):
    length=reach*[1,.84,.59,.355][abs(k)];v=[]
    for i in range(37):
     t=i/36
-    w=sin(pi*t)**.88*length*(.112 if i%2 else .081)*(1+.08*abs(k))
-    p=center+axis*length*t+normal*length*(.31*t-.42*t*t)
+    w=sin(pi*t)**.88*length*(.1 if i%2 else .078)*(1+.08*abs(k))
+    p=center+axis*length*t+normal*length*(.33*t-(.38+.065*sin(a+k))*t*t)
     lateral=side*w+normal*w*.12*sin(6*t+k)
     tooth=axis*(.018*length if i%2 else 0)
     v.extend([p-lateral+tooth,p+normal*w*.23,p+lateral+tooth])
@@ -163,11 +192,11 @@ for j,c in enumerate(tips):
   o=mesh(v,[(n,n-n%6+(n+1)%6,n-n%6+(n+1)%6+6,n+6) for n in range(24)],random.choice(budm))
   texture(o,[(p.x*5+p.z*1.7,p.y*5+p.z*3.4) for p in v])
   for f in o.data.polygons:f.use_smooth=True
-  for strand in range(6):
+  for strand in range(5):
    root=(pos+axis*.017+Vector((0,0,.029)))*size
    delta=(side*random.uniform(-.046,.046)+axis*random.uniform(.012,.036)+Vector((0,0,random.uniform(-.011,.065))))*size
    curl=side*random.uniform(-.019,.019)
-   pts=[root,root+delta*.44+curl,root+delta*.78-curl*.4,root+delta]
+   pts=[root,root+delta*.33+curl*.52,root+delta*.74+curl*.36,root+delta]
    v=[p+(side+axis*(strand-2)*.58)*sign*.00138*(1-.28*k) for k,p in enumerate(pts) for sign in (-1,1)]
    mesh(v,[(0,1,3,2),(2,3,5,4),(4,5,7,6)],silk)
   if i%3!=0:

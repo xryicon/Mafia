@@ -2,10 +2,12 @@ select pg_advisory_xact_lock(4704020);
 select set_config('game.reason','Property gardens',true);
 insert into public.game_goods(id,name,business_name,business_cost,batch_size,cycle_seconds,business_available,inventory_category,inventory_description,weight_grams,equipment_slots)
  values('scissors','Scissors','Property supplies',1,1,60,false,'tools','Reusable scissors. Carry these when collecting buds.',180,'{}'),
+ ('large-bag','Large canvas bag','Property supplies',1,1,60,false,'tools','Reusable carryall. Pack eight sealed packets from your room menu.',350,'{}'),
+ ('packed-bag','Packed canvas bag','Property supplies',1,1,60,false,'commodities','Contains eight sealed packets. Unpack from the property room menu.',1150,'{}'),
  ('white-bag','Small white bag','Property supplies',1,1,60,false,'materials','An empty white pouch. One is used for each dried bud you pack.',5,'{}'),
  ('blackwater-bud','Blackwater bud','Property garden',1,1,60,false,'commodities','Cannabis harvested from a Blackwater property. Store or trade it on the market.',100,'{}'),
  ('bagged-bud','Bagged Blackwater bud','Property garden',1,1,60,false,'commodities','Dried and packed in white paper.',100,'{}');
-insert into public.game_season_valuations(season_id,good_id,unit_value) select s.id,g.id,0 from public.game_seasons s cross join public.game_goods g where g.id in ('blackwater-bud','bagged-bud','scissors','white-bag') on conflict do nothing;
+insert into public.game_season_valuations(season_id,good_id,unit_value) select s.id,g.id,0 from public.game_seasons s cross join public.game_goods g where g.id in ('blackwater-bud','bagged-bud','scissors','white-bag','large-bag','packed-bag') on conflict do nothing;
 create table game_private.garden_slots(
  season_id uuid references public.game_seasons, player_id uuid references public.game_players,
  building_id uuid references public.game_district_buildings, slot int check(slot between 1 and 6),
@@ -45,13 +47,25 @@ begin
   if not game_private.rate('garden',45) then raise exception 'Wait a moment before trying again.';end if;
   loc:=game_private.travel_state();
   if (loc->>'jailed')::boolean or loc->'journey'<>'null'::jsonb then raise exception 'Unavailable while travelling or jailed.';end if;
-  if p_action in ('hang','bag','scissors','white-bag') then
+  if p_action in ('hang','bag','scissors','white-bag','large-bag','pack','unpack') then
    if p_token is distinct from rack.token then raise exception 'Refresh the drying rack.';end if;
    perform set_config('game.reason','Drying rack '||p_action,true);
    perform set_config('game.inventory_request',rack.token::text,true);
-   if p_action in ('scissors','white-bag') then
-    perform game_private.district_wallet(u,case when p_action='scissors' then -50 else -10 end,'Property supplies');
-    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,p_action,case when p_action='scissors' then 1 else 10 end)
+   if p_action='pack' then
+    update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='large-bag' and quantity>0;
+    if not found then raise exception 'Carry an empty large bag first.';end if;
+    update public.game_inventory set quantity=quantity-8 where season_id=s and player_id=u and good_id='bagged-bud' and quantity>=8;
+    if not found then raise exception 'Carry eight sealed packets to fill a large bag.';end if;
+    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'packed-bag',1)
+     on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+1;
+   elsif p_action='unpack' then
+    update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='packed-bag' and quantity>0;
+    if not found then raise exception 'Carry a packed bag first.';end if;
+    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'large-bag',1),(s,u,'bagged-bud',8)
+     on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
+   elsif p_action in ('scissors','white-bag','large-bag') then
+    perform game_private.district_wallet(u,case when p_action='scissors' then -50 when p_action='large-bag' then -30 else -10 end,'Property supplies');
+    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,p_action,case when p_action='white-bag' then 10 else 1 end)
      on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
    elsif p_action='hang' then
     if cardinality(rack.started)>=8 then raise exception 'Rack full.';end if;
