@@ -9,10 +9,11 @@ import {dampFloor,wetWindows} from "./room-weather";
 import {roomAudio} from "./room-audio";
 import {lightInterior} from "./waterfront";
 export {loadInterior} from "./waterfront";
+import {roomPots,type PotControls,type PotHint} from "./garden-scene";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
-export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group},progress:(value:number)=>void){
+export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group},progress:(value:number)=>void,controller:{current:PotControls|null},hint:(v:PotHint)=>void){
  const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
@@ -90,6 +91,8 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   yaw-=(e.clientX-x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-y)*.004,-1,1);
   x=e.clientX;y=e.clientY;
  };
+ const garden=roomPots(scene,eye,garage,s.id,hint,()=>{pitch=-.78;});
+ controller.current=garden;
  const motion=roomMotion();
  const down=(e:KeyboardEvent)=>{
   if(document.querySelector("dialog[open]")||e.metaKey||e.altKey)return;
@@ -138,19 +141,21 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   eye.rotation.set(tilt,look,0,"YXZ");
   step.set(held("d","arrowright")-held("a","arrowleft"),0,held("s","arrowdown")-held("w","arrowup")).normalize().applyAxisAngle(axis,look).multiplyScalar(dt*move.speed);
   const p=eye.position,oldX=p.x,oldZ=p.z;
-  if(free(p.x+step.x,p.z))p.x+=step.x;
-  if(free(p.x,p.z+step.z))p.z+=step.z;
+  if(free(p.x+step.x,p.z)&&!garden.blocked(p.x+step.x,p.z))p.x+=step.x;
+  if(free(p.x,p.z+step.z)&&!garden.blocked(p.x,p.z+step.z))p.z+=step.z;
   audio.update(move.grounded&&(p.x!==oldX||p.z!==oldZ),move.rate);
   const next=garage?
    (p.z< -1.32?"Storage":p.z>2.86&&Math.abs(p.x)<2?"Exit":p.x>.4&&Math.abs(p.z)<1.32?(s.station_space?"Workbench":"Install station"):""):
    p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z-2.9)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
+  garden.update(now);
   weather.update(now);
   if(composer)composer.render(dt);else renderer.render(scene,eye);
   if(!opened){opened=true;progress(1);}
  });
  return ()=>{
+  controller.current=null;garden.dispose();
   interior.dispose();audio.dispose();weather.dispose();reflection?.dispose();
   Object.assign(pose,{x:eye.position.x,z:eye.position.z,yaw,pitch});
   document.removeEventListener("mousemove",mouse);document.removeEventListener("pointerlockchange",clear);

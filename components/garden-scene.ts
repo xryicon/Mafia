@@ -1,0 +1,166 @@
+import * as T from "three";
+import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import {createClient} from "@/lib/supabase/client";
+import {duration} from "@/lib/game";
+
+type Slot={stage:number;token:string;ready:string;x:number;z:number};
+export type PotControls={command:(key:string)=>void};
+export type PotHint={label:string;placing:boolean;target:boolean;free:boolean};
+const actions=["place","fill","plant","water","water","harvest"];
+const labels=["Place pot","Add soil · $25","Plant seed","Water seedling","Water plant","Harvest ×3"];
+
+export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,aim:()=>void){
+ const root=new T.Group();root.name="Property pots";scene.add(root);
+ let slots:Slot[]=[],model:T.Group|undefined,disposed=false,busy=false,placing=-1,target=-1,offset=0;
+ let x=0,z=0,valid=false,last="",notice="",until=0;
+ const pots:T.Group[]=[];
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const pixels=new Uint8Array(256*256*4),grain=new T.DataTexture(pixels,256,256);
+ for(let i=0;i<256*256;i++){
+  const v=130+Math.random()*100+20*Math.sin(i*.62);
+  pixels.set([v,v,v,255],i*4);
+ }
+ grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipMapLinearFilter;grain.generateMipmaps=true;grain.needsUpdate=true;
+ const green=new T.MeshBasicMaterial({color:0x9fe0bb,transparent:true,opacity:.58,depthWrite:false});
+ const ghost=new T.Group();root.add(ghost);
+ const ring=new T.Mesh(new T.RingGeometry(.34,.36,64),green);
+ ring.rotation.x=-Math.PI/2;ring.position.y=.012;ghost.add(ring);
+ const tex=document.createElement("canvas");tex.width=tex.height=128;
+ const ctx=tex.getContext("2d")!,gradient=ctx.createRadialGradient(64,64,15,64,64,64);
+ gradient.addColorStop(0,"#000e");gradient.addColorStop(.52,"#0006");gradient.addColorStop(1,"#0000");
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+ const shadow=new T.Mesh(new T.PlaneGeometry(1.12,1.12),new T.MeshBasicMaterial({map:new T.CanvasTexture(tex),transparent:true,depthWrite:false}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.009;
+ const water=new T.MeshBasicMaterial({color:0x94dafe}),dirt=new T.MeshBasicMaterial({color:0x643a20});
+ const drops=new T.InstancedMesh(new T.SphereGeometry(.012,6,5),water,54);
+ drops.frustumCulled=false;drops.visible=false;root.add(drops);
+ const tools=new T.Group();root.add(tools);
+ let animation="",active=-1,start=0;
+ function sync(){
+  if(!model)return;
+  slots.forEach((s,i)=>{
+   if(!pots[i]){
+    const pot=new T.Group();pot.scale.setScalar(.68);
+    for(const node of model!.children)if(!["Can","Sack"].includes(node.name))pot.add(node.clone());
+    pot.add(shadow.clone());root.add(pot);pots.push(pot);
+   }
+   const pot=pots[i];pot.visible=s.stage>0;pot.position.set(s.x/100,0,s.z/100);
+   pot.rotation.y=i*2.39;
+   for(const node of pot.children){
+    const threshold:Record<string,number>={Soil:2,Growth0:3,Growth1:4,Growth2:5,Bloom:5};
+    node.visible=s.stage>=(threshold[node.name]??1);
+    node.position.y=node.name===""?.009:0;
+    node.scale.setScalar(1);
+   }
+  });
+ }
+ function tell(msg:string){notice=msg;until=performance.now()+2600;}
+ async function request(action="read",i=-1){
+  if(busy||disposed)return;
+  busy=true;
+  try{
+   const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:slots[i]?.token??null,p_x:x,p_z:z});
+   if(disposed)return;
+   if(error||data?.error||!data?.slots){if(action!=="read"){placing=-1;setTimeout(()=>void request(),100);}
+    if(action!=="read")tell(data?.error||"Could not save. Check the pot again.");return;}
+   slots=data.slots;offset=Date.parse(data.now)-Date.now();sync();
+   if(action!=="read"){
+    placing=-1;active=i;start=performance.now();animation=action;
+    window.dispatchEvent(new Event("blackwater:game"));
+    if(action==="harvest")tell("3 Blackwater buds collected");
+   }
+  }catch{if(action!=="read")tell("Connection interrupted. Check the pot again.");}
+  finally{busy=false;}
+ }
+ void request();
+ const poll=setInterval(()=>{if(!document.hidden&&!animation&&placing<0)void request();},20000);
+ function disposeMeshes(obj:T.Object3D){obj.traverse(n=>{if(n instanceof T.Mesh){n.geometry.dispose();n.material.dispose();}});}
+ new GLTFLoader().load("/art/garden.glb",({scene:asset})=>{
+  if(disposed){disposeMeshes(asset);return;}
+  model=asset;
+  asset.traverse(n=>{if(n instanceof T.Mesh){
+   n.receiveShadow=true;
+   const geom=n.geometry as T.BufferGeometry;
+   const pos=geom.getAttribute("position"),uv=[];
+   for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)+.51*pos.getZ(i))*2,(pos.getY(i)+.35*pos.getZ(i))*2);
+   geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+   n.material.bumpMap=grain;n.material.bumpScale=.002;
+   n.material.roughnessMap=grain;
+   n.material.envMapIntensity=.55;
+   if(n.material.name.startsWith("Jade"))n.material.side=T.DoubleSide;
+  }});
+  const preview=asset.getObjectByName("Pot")!.clone();preview.scale.setScalar(.68);
+  preview.traverse(n=>{if(n instanceof T.Mesh)n.material=green;});ghost.add(preview);
+  for(const name of ["Can","Sack"])tools.add(asset.getObjectByName(name)!.clone());
+  sync();
+ },undefined,()=>tell("Pot artwork unavailable"));
+ function command(key:string){
+  if(key==="Escape"){placing=-1;return;}
+  if(busy||animation)return;
+  if(!model||!slots.length){tell("Pots unavailable");void request();return;}
+  if(key==="KeyP"||key==="KeyM"){
+   if(placing>=0){placing=-1;return;}
+   placing=key==="KeyM"?target:slots.findIndex(s=>!s.stage);
+   if(placing>=0){valid=false;aim();}else tell("No empty pots");
+  }else if(key==="KeyE"){
+   if(placing>=0){if(valid)void request(slots[placing].stage?"move":"place",placing);}
+   else if(target>=0&&Date.parse(slots[target].ready)<=Date.now()+offset)void request(actions[slots[target].stage],target);
+  }
+ }
+ const direction=new T.Vector3(),temp=new T.Object3D(),tip=new T.Vector3();
+ function update(now:number){
+  const p=eye.position;
+  eye.getWorldDirection(direction);
+  const reach=T.MathUtils.clamp(p.y/Math.max(.1,-direction.y),.85,3.8);
+  x=Math.round((p.x+direction.x*reach)*100);z=Math.round((p.z+direction.z*reach)*100);
+  const distance=Math.hypot(x-p.x*100,z-p.z*100);
+  valid=direction.y<-.3&&distance>=65&&distance<=175&&
+   (garage?x>=-145&&x<=90&&z>=-165&&z<=215:Math.abs(x)<=295&&Math.abs(z)<=850)&&
+   slots.every((s,i)=>!s.stage||i===placing||Math.hypot(s.x-x,s.z-z)>=90);
+  ghost.visible=placing>=0;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
+  target=-1;let best=1.95;
+  pots.forEach((o,i)=>{
+   if(!o.visible)return;
+   const dx=o.position.x-p.x,dz=o.position.z-p.z,d=Math.hypot(dx,dz);
+   const dot=(dx*direction.x+dz*direction.z)/(d*Math.hypot(direction.x,direction.z)||1);
+   if(d<best&&dot>.84){target=i;best=d;}
+   if(!reduced)for(const child of o.children)if(child.name.startsWith("Growth"))child.rotation.y=.035*Math.sin(now*.0016+i+Number(child.name.slice(-1)));
+  });
+  const t=reduced?1:Math.min(1,(now-start)/1550);
+  tools.visible=drops.visible=false;
+  if(animation&&pots[active]){
+   const pot=pots[active],lift=Math.sin(t*Math.PI),fill=animation==="fill";
+   if(fill||animation==="water"){
+    tools.visible=t<1;tools.position.copy(pot.position);tools.rotation.y=eye.rotation.y;
+    const tool=tools.children[fill?1:0];tool.visible=true;tools.children[fill?0:1].visible=false;
+    tool.scale.setScalar(.63);tool.position.set((fill?-1:1)*(.95-.32*lift),.52+.25*lift,-.1-(1-lift)*1.3);
+    tool.rotation.z=(fill?-1.12:.7)*lift;
+    drops.visible=t>.24&&t<.8;drops.material=fill?dirt:water;
+    tip.set(fill?0:-.82,fill?.73:.65,0);tool.localToWorld(tip);
+    for(let i=0;i<drops.count;i++){
+     const f=(t*5+i*.618)%1;
+     temp.position.set(T.MathUtils.lerp(tip.x,pot.position.x+.13*Math.cos(i),f),T.MathUtils.lerp(tip.y,.47,f*f),T.MathUtils.lerp(tip.z,pot.position.z+.13*Math.sin(i),f));
+     temp.updateMatrix();drops.setMatrixAt(i,temp.matrix);
+    }
+    drops.instanceMatrix.needsUpdate=true;
+    if(fill)pot.getObjectByName("Soil")!.position.y=-.33*(1-t);
+   }
+   if(animation==="place"||animation==="move")pot.position.y=.26*(1-t)**3;
+   for(const node of pot.children){
+    const level=["Growth0","Growth1","Growth2","Bloom"].indexOf(node.name);
+    if(level<0)continue;
+    if(animation==="harvest"||slots[active].stage===3+Math.min(level,2)&&animation!=="move"){
+     const v=animation==="harvest"?1-t:t;
+     node.visible=true;node.scale.setScalar(Math.max(.001,v));node.position.y=(.685+.38*Math.min(level,2))*(1-v);
+    }
+   }
+   if(t>=1){animation="";sync();}
+  }
+  const s=slots[target],left=s?Math.max(0,Math.ceil((Date.parse(s.ready)-Date.now()-offset)/1000)):0;
+  const label=now<until?notice:animation?"":placing>=0?valid?"Place here":"Choose clear floor":s?labels[s.stage]+(left?" · "+duration(left):""):"";
+  const state={label,placing:placing>=0,target:target>=0&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
+  const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
+ }
+ return {command,update,blocked:(x:number,z:number)=>slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
+ dispose(){disposed=true;clearInterval(poll);scene.remove(root);disposeMeshes(root);grain.dispose();shadow.material.map?.dispose();shadow.material.dispose();shadow.geometry.dispose();drops.dispose();water.dispose();dirt.dispose();}};
+}

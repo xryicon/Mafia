@@ -5,6 +5,7 @@ import "./warehouse-room.css";
 import {createClient} from "@/lib/supabase/client";
 import {useRouter} from "next/navigation";
 import dynamic from "next/dynamic";
+import type {PotControls,PotHint} from "./garden-scene";
 const RoomPanel=dynamic(()=>import("./warehouse-panel"));
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
@@ -17,6 +18,8 @@ export function WarehouseRoom({store}:{store:Store}){
  const ref=useRef<HTMLCanvasElement>(null);
  const [progress,setProgress]=useState(0);
  const [failed,setFailed]=useState(false);
+ const pots=useRef<PotControls|null>(null);
+ const [pot,setPot]=useState<PotHint>({label:"",placing:false,target:false,free:false});
  const [near,setNear]=useState("");
  const pose=useRef({x:0,z:garage?2.73:8.55,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
@@ -34,12 +37,16 @@ export function WarehouseRoom({store}:{store:Store}){
   const sync=()=>{const active=document.pointerLockElement===ref.current;setLocked(active);if(active)setMenu(false);};
   const action=(e:KeyboardEvent)=>{
    if(e.key==="Escape")setMenu(false);
+   if(!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
+    (e.code==="KeyP"||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target))){
+    e.preventDefault();pots.current?.command(e.code);return;
+   }
    if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
    e.preventDefault();useObject(near);
   };
   document.addEventListener("pointerlockchange",sync);window.addEventListener("keydown",action);
   return ()=>{document.removeEventListener("pointerlockchange",sync);window.removeEventListener("keydown",action);};
- },[near,panel]);
+ },[near,panel,pot,menu]);
  useEffect(()=>{
   let disposed=false,stop:(()=>void)|undefined;
   const input=keys.current;
@@ -48,7 +55,7 @@ export function WarehouseRoom({store}:{store:Store}){
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
    const building=await loadInterior(store,report);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,pots,setPot);
   }).catch(()=>{if(!disposed)setFailed(true);});
   return ()=>{disposed=true;stop?.();input.clear();};
  },[store.id,store.building_type,store.station_space]);
@@ -86,11 +93,21 @@ export function WarehouseRoom({store}:{store:Store}){
    <a href="/warehouses">Back to properties</a>
   </section>}
   {failed&&<p role="alert">Couldn’t open this room. <button onClick={()=>location.reload()}>Retry</button></p>}
-  {near&&!menu&&!panel&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
+  {!menu&&!panel&&progress>=1&&<>
+   {pot.label&&<button className="wh-use" onClick={()=>pots.current?.command("KeyE")}><kbd>E</kbd>{pot.label}</button>}
+   {(!locked||pot.placing||pot.target)&&<div className="wh-pots">
+    {pot.placing?<button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button>:<>
+     {pot.target&&<button onClick={()=>pots.current?.command("KeyM")}>Move pot · M</button>}
+     {pot.free&&<button onClick={()=>pots.current?.command("KeyP")}>Place pot · P</button>}
+    </>}
+   </div>}
+  </>}
+  {near&&!pot.label&&!pot.target&&!pot.placing&&!menu&&!panel&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}
   <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
+
    {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={{...store,used}}/>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>

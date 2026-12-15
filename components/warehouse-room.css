@@ -137,3 +137,6 @@
  .wh-empty svg{display:none}
  .wh-art .commodity-art,.wh-art img{max-height:88px}
 }
+.wh-pots{position:absolute;right:16px;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+.wh-room .wh-pots button{font:14px Georgia;padding:10px 14px;background:#081113dd}
+.wh-room .wh-pots button:hover{border-color:#ffe1a3}

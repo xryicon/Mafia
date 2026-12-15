@@ -1,0 +1,43 @@
+import {test,expect} from "@playwright/test";
+import {cookie,token} from "../fixtures/identity.mjs";
+const headers={Authorization:"Bearer "+token};
+test.beforeEach(async({context,request})=>{test.skip(process.env.GAME_TEST_FIXTURE!=="1","Isolated game fixture");await request.post("http://127.0.0.1:54329/__reset_world",{headers});await context.addCookies([{name:"sb-127-auth-token",value:cookie,domain:"localhost",path:"/",sameSite:"Lax"}]);});
+for(const [id,count] of [[1,6],[2,2]]){
+ test("in-room pot placement "+id,async({page,request})=>{
+  test.setTimeout(80000);
+  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
+  await page.addInitScript(()=>{
+   for(const key of ["drawElements","drawArrays","drawArraysInstanced","drawElementsInstanced"])Object.defineProperty(WebGL2RenderingContext.prototype,key,{value:()=>{}});
+  });
+  const slots=Array.from({length:count},()=>({stage:0,x:0,z:0,ready:new Date(),token:"test"}));
+  await page.route("**/rpc/property_garden",r=>{
+   const {p_action:a,p_slot:i,p_x:x,p_z:z}=r.request().postDataJSON();
+   if(a!=="read"){
+    const s=slots[i-1];
+    if(a==="place"||a==="move"){s.x=x;s.z=z;}
+    if(a!=="move")s.stage=s.stage===5?1:s.stage+1;
+   }
+   return r.fulfill({json:{now:new Date(),slots}});
+  });
+  await page.setViewportSize(id===1?{width:1200,height:910}:{width:390,height:844});
+  await page.goto("/warehouses?enter=cccccccc-6000-4000-8000-00000000000"+id);
+  await page.getByRole("button",{name:/Place pot/}).click();
+  const use=page.locator(".wh-use");
+  await expect(use).toContainText("Place here");
+  await page.keyboard.press("e");
+  await expect(use).toContainText("Add soil");
+  expect(slots[0].z).not.toBe(0);
+  await page.keyboard.press("m");
+  await expect(use).toContainText("Place here");
+  await page.keyboard.press("Escape");
+  for(const name of ["Add soil","Plant seed","Water seedling","Water plant","Harvest"]){
+   await expect(use).toContainText(name,{timeout:10000});
+   await use.click();
+  }
+  await expect(use).toContainText("3 Blackwater buds");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button",{name:/Place pot/}).waitFor();
+  await expect(use).toContainText("Add soil");
+ });
+}
