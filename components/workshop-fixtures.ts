@@ -3,13 +3,19 @@ import type {Store} from "@/lib/inventory";
 
 // Blender models face +Z in glTF. Repeat furniture via instancing, keeping
 // the number of draw calls independent of how full the player's property is.
-export function furnish(shell:T.Group,library:T.Group,store:Store){
+export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,rack:number,side:number){
  const garage=store.building_type==="garage";
  const capacity=garage?12:24;
  const used=Math.min(capacity,Math.ceil(capacity*store.used/Math.max(1,store.capacity)));
  const batches=new Map<T.Mesh,T.Matrix4[]>();
  const half=Math.PI/2;
  function add(id:string,x:number,y:number,z:number,yaw=0,w=1,h=w,d=w){
+  if(id==="Joiner"||id==="Vise")z+=bench;
+  else if(garage||x<0)z+=rack;
+  // Face the aisle without mirroring lettering on the models.
+  if(id==="Vise"&&side===-1)z+=2*.837;
+  x*=side;
+  yaw*=side;
   const source=library.getObjectByName(id);
   if(!source)throw new Error("Missing workshop model "+id);
   const pose=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,d)).setPosition(x,y,z);

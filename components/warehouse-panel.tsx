@@ -10,7 +10,7 @@ import {InventoryTransfer as Transfer,type Move} from "./inventory-workspace";
 import {useInventory} from "./use-inventory";
 import {CommodityArtwork} from "./commodity-artwork";
 
-export default function RoomPanel({building,name,close,garage,onUsage}:{onUsage:(n:number)=>void;garage:boolean;building:string;name:string;close:()=>void}){
+export default function RoomPanel({building,name,close,garage,onUsage,code}:{code:string;onUsage:(n:number)=>void;garage:boolean;building:string;name:string;close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);
  const [craft,setCraft]=useState<CraftState>(),[bag,setBag]=useState<InventoryState>(),[error,setError]=useState(false);
  useEffect(()=>{
@@ -27,7 +27,7 @@ export default function RoomPanel({building,name,close,garage,onUsage}:{onUsage:
   void (async()=>{
    try{
     const db=createClient();
-    if(name==="Workbench"){
+    if(name==="Craft items"){
      const r=await db.rpc("crafting_state",{p_building:building});
      if(r.error||r.data?.building_id!==building)throw Error();
      if(active)setCraft(r.data);
@@ -40,9 +40,9 @@ export default function RoomPanel({building,name,close,garage,onUsage}:{onUsage:
   })();
   return ()=>{active=false;window.removeEventListener("keydown",escape);dialog.close();};
  },[building,name]);
- return <dialog className={name==="Storage"?"wh-sheet wh-vault":"wh-sheet"} aria-label={name} ref={ref} onCancel={e=>{e.preventDefault();close();}}>
-  <div className="wh-title"><div>{name==="Storage"&&<small>{garage?"Garage":"Warehouse"} · {bag?.stores.find(x=>x.id===building)?.code}</small>}<strong>{name}</strong></div><button onClick={close}>Back to {garage?"garage":"warehouse"} ×</button></div>
-  {error?<p role="alert">This workspace is unavailable. Close and try again.</p>:craft?<CraftingWorkspace initial={craft}/>:bag?<Shelves onUsage={onUsage} initial={bag} building={building}/>:<p role="status">Opening {name}…</p>}
+ return <dialog className={name==="Storage"?"wh-sheet wh-vault":"wh-sheet wh-craft"} aria-label={name} ref={ref} onCancel={e=>{e.preventDefault();close();}}>
+  <div className="wh-title"><div><small>{garage?"Garage":"Warehouse"} · {code}</small><strong>{name}</strong></div><button onClick={close}>Back to {garage?"garage":"warehouse"} ×</button></div>
+  {error?<p role="alert">This workspace is unavailable. Close and try again.</p>:craft?<CraftingWorkspace initial={craft} inRoom/>:bag?<Shelves onUsage={onUsage} initial={bag} building={building}/>:<p role="status">Opening {name}…</p>}
  </dialog>;
 }
 

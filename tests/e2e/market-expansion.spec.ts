@@ -36,7 +36,7 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  const menu=page.getByRole("button",{name:"Room menu"});
  await expect(page.locator(".wh-room footer a").first()).toBeHidden();
  await menu.click();
- await page.getByRole("button",{name:"Workbench"}).click();
+ await page.getByRole("button",{name:"Install station"}).click();
  const panel=page.getByRole("dialog",{name:"Crafting station"});
  await expect(panel).toContainText("12 storage units");
  await panel.getByRole("button",{name:"Close"}).click();

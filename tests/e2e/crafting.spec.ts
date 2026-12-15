@@ -65,3 +65,76 @@ test("armour blueprints unlock craftable jackets and vests",async({page,request}
  }
  await page.setViewportSize({width:390,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await capture(page,"armour-crafting-mobile");
 });
+
+for(const room of ["garage","warehouse"]){
+ test.describe(room+" room crafting",()=>{
+  test.use({hasTouch:room==="warehouse"});
+  test("opens installed station and returns to the room",async({page})=>{
+   test.setTimeout(90000);
+   await openTable(page,room==="garage"?"25":"26");
+   await page.goto("/warehouses");
+   await page.getByRole("link",{name:"Enter "+room,exact:true}).click();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   if(room==="warehouse")await page.setViewportSize({width:390,height:844});
+   const menu=page.getByRole("button",{name:"Room menu"});
+   await menu.click();
+   const craft=page.getByRole("button",{name:"Craft items",exact:true});
+   if(room==="warehouse")await craft.tap();else await craft.click();
+   const search=page.getByRole("searchbox",{name:"Search recipes"});
+   await expect(search).toBeVisible();
+   await capture(page,"room-"+room);
+   await search.fill("no matches here");
+   await expect(page.locator(".cf-recipes")).toContainText("No matching recipes");
+   await search.fill("");
+   await expect(page.locator(".cf-recipes button").first()).toBeVisible();
+   await page.getByRole("button",{name:new RegExp("Back to "+room)}).click();
+   await page.keyboard.down("s");
+   try{await expect(page.locator(".wh-use")).toContainText("Exit");}finally{await page.keyboard.up("s");}
+   await capture(page,"exit-"+room);
+   await menu.click();await page.keyboard.press("e");await expect(menu).toHaveAttribute("aria-expanded","true");await menu.click();
+   if(room==="warehouse")await page.locator(".wh-use").tap();else await page.keyboard.press("e");
+   await expect(page).toHaveURL(/\/warehouses$/);
+   await page.getByRole("link",{name:"Enter "+room,exact:true}).click();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.keyboard.down("w");await page.keyboard.down("d");
+   try{await expect(page.locator(".wh-use")).toContainText("Craft items",{timeout:15000});}
+   finally{await page.keyboard.up("w");await page.keyboard.up("d");}
+   await capture(page,"station-"+room);
+   await page.keyboard.press("e");
+   await expect(search).toBeVisible();
+   await page.keyboard.press("Escape");
+   await expect(search).toBeHidden();
+   await menu.click();
+   await page.getByRole("button",{name:"Arrange room"}).click();
+   await page.getByRole("button",{name:"Left wall"}).click();
+   await page.getByRole("slider",{name:/Station position/}).press("ArrowRight");
+   await page.getByRole("slider",{name:/Storage position/}).press("ArrowRight");
+   await capture(page,"layout-"+room);
+   await page.getByRole("button",{name:"Save layout"}).click();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.reload();
+   await expect(page.locator(".wh-room canvas")).toBeVisible();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.keyboard.down("w");await page.keyboard.down("a");
+   try{await expect(page.locator(".wh-use")).toContainText("Craft items",{timeout:15000});}
+   finally{await page.keyboard.up("w");await page.keyboard.up("a");}
+   await capture(page,"moved-"+room);
+   await page.keyboard.press("e");await expect(search).toBeVisible();
+   await page.getByRole("button",{name:new RegExp("Back to "+room)}).click();
+   await menu.click();await page.getByRole("button",{name:"Arrange room"}).click();
+   await expect(page.getByRole("button",{name:"Left wall"})).toHaveAttribute("aria-pressed","true");
+   await page.getByRole("button",{name:"Reset",exact:true}).click();
+   await expect(page.getByRole("slider",{name:/Storage position/})).toHaveValue("0");
+   await page.getByRole("button",{name:"Cancel"}).click();
+   await page.reload();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.keyboard.down("w");
+   if(room==="warehouse")await page.keyboard.down("d");
+   try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:15000});}
+   finally{await page.keyboard.up("w");await page.keyboard.up("d");}
+   await capture(page,"storage-"+room);
+   await page.keyboard.press("e");
+   await expect(page.getByRole("dialog",{name:"Storage"})).toBeVisible();
+  });
+ });
+}

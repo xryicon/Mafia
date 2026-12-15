@@ -1,3 +1,4 @@
+import {offsets,type RoomLayout} from "@/lib/room-layout";
 import {pendantRows,pendantColumns} from "./room-masonry";
 import {roomMotion} from "@/lib/room-motion";
 import {EffectComposer} from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -12,7 +13,8 @@ export {loadInterior} from "./waterfront";
 import * as T from "three";
 import type {Store} from "@/lib/inventory";
 
-export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group},progress:(value:number)=>void){
+export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:{building:T.Group;port:T.Group},progress:(value:number)=>void,plan:RoomLayout){
+ const {side:wall,bench,rack}=offsets(plan,s.building_type==="garage");
  const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
@@ -32,7 +34,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  let painted=false;
 
 
- const interior=lightInterior(scene,renderer,building,garage,()=>{painted=false;},progress);
+ const interior=lightInterior(scene,renderer,building,garage,plan,()=>{painted=false;},progress);
  const {floor}=interior;
  const halo=lampHalo();
  const dust=new T.BufferGeometry();
@@ -67,7 +69,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  if(!garage){
   const key=new T.SpotLight(0xffb764,93,13,.83,.62);
   key.position.set(-2.33,5,-8.5);key.target.position.set(0,2,-11.7);scene.add(key,key.target);
-  fittings(scene);
+  const ropes=new T.Group();ropes.scale.x=wall;ropes.position.z=rack;scene.add(ropes);fittings(ropes);
  }
  const composer=reflectionCapable()?new EffectComposer(renderer):null;
  const bloom=composer?new UnrealBloomPass(new T.Vector2(512,288),.085,.14,1.72):null;
@@ -81,6 +83,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   try{canvas.requestPointerLock()?.catch(()=>{});}catch{/* Drag remains available. */}
  };
  canvas.onpointerdown=e=>{
+  if(document.pointerLockElement===canvas)return;
   if(e.pointerType==="mouse")capture();
   if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId);x=e.clientX;y=e.clientY;
  };
@@ -92,7 +95,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  };
  const motion=roomMotion();
  const down=(e:KeyboardEvent)=>{
-  if(document.querySelector("dialog[open]")||e.metaKey||e.altKey)return;
+  if(document.querySelector("dialog[open],.wh-room .wh-toggle[aria-expanded=true]")||e.metaKey||e.altKey)return;
   if(e.code==="Space"){
    if(e.target instanceof HTMLElement&&e.target.closest("button,a,input,textarea,select")&&document.pointerLockElement!==canvas)return;
    e.preventDefault();
@@ -113,9 +116,12 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  document.addEventListener("pointerlockchange",clear);
  window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
- const free=(x:number,z:number)=>garage?
-  Math.abs(x)<2.36&&!(x< -1.87&&Math.abs(z+1.84)<.95)&&z> -2.52&&z<3.41&&!(x< -1.84&&Math.abs(z-.3)<.8)&&!(x>1.24&&Math.abs(z+.4)<1.56):
-  Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z)<4.85)&&!(x>4.22&&x<6.12&&Math.abs(z-2.9)<1.62)&&!(x< -3.48&&x> -4.9&&Math.abs(z-2.52)<.77)&&!(x< -3.63&&x> -4.95&&Math.abs(z-3.74)<.63)&&!(x>3.44&&x<6.12&&Math.abs(z+5.68)<1.02)&&!(x< -3.4&&(Math.abs(z-5)<1||Math.abs(z+6)<1))&&!(x< -4.1&&z< -6.9&&z> -8.6)&&!(x>3&&x<6.3&&Math.abs(z+7)<1.2);
+ const free=(worldX:number,z:number)=>{
+  const x=worldX*wall;
+  return garage?
+  Math.abs(x)<2.36&&!(x< -1.87&&Math.abs(z-rack+1.84)<.95)&&z> -2.52+rack&&z<3.41&&!(x< -1.84&&Math.abs(z-.3)<.8)&&!(x>1.24&&Math.abs(z-bench+.4)<1.56):
+  Math.abs(x)<7.2&&Math.abs(z)<11.1&&!(x< -4.7&&Math.abs(z-rack)<4.85)&&!(x>4.22&&x<6.12&&Math.abs(z-bench-2.9)<1.62)&&!(x< -3.48&&x> -4.9&&Math.abs(z-rack-2.52)<.77)&&!(x< -3.63&&x> -4.95&&Math.abs(z-rack-3.74)<.63)&&!(x>3.44&&x<6.12&&Math.abs(z+5.68)<1.02)&&!(x< -3.4&&(Math.abs(z-rack-5)<1||Math.abs(z-rack+6)<1))&&!(x< -4.1&&z-rack< -6.9&&z-rack> -8.6)&&!(x>3&&x<6.3&&Math.abs(z+7)<1.2);
+ };
  
  const weather=wetWindows(scene,garage);
  function reflectionCapable(){return !software&&!mobile&&renderer.extensions.has("EXT_color_buffer_float");}
@@ -141,9 +147,16 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   if(free(p.x+step.x,p.z))p.x+=step.x;
   if(free(p.x,p.z+step.z))p.z+=step.z;
   audio.update(move.grounded&&(p.x!==oldX||p.z!==oldZ),move.rate);
-  const next=garage?
-   (p.z< -1.32?"Storage":p.z>2.86&&Math.abs(p.x)<2?"Exit":p.x>.4&&Math.abs(p.z)<1.32?(s.station_space?"Workbench":"Install station"):""):
-   p.x< -3&&Math.abs(p.z)<5?"Storage":p.x>3&&Math.abs(p.z-2.9)<2.7?(s.station_space?"Workbench":"Install station"):Math.abs(p.z)>9&&Math.abs(p.x)<3?"Exit":"";
+  // A small release margin keeps the prompt stable at the edge of each zone.
+  const craft=s.station_space?"Craft items":"Install station";
+  const shelfMargin=label==="Storage" ? .18 : 0, benchMargin=label===craft ? .18 : 0, doorMargin=label==="Exit" ? .12 : 0;
+  const localX=p.x*wall,shelfZ=p.z-rack,benchZ=p.z-bench;
+  const byShelves=garage?shelfZ< -1.32:localX< -3&&Math.abs(shelfZ)<5;
+  const byBench=garage?localX>.4&&Math.abs(benchZ)<1.32:localX>3&&Math.abs(benchZ-2.9)<2.7;
+  const byExit=garage?p.z>2.86-doorMargin&&Math.abs(p.x)<2+doorMargin:Math.abs(p.z)>9-doorMargin&&Math.abs(p.x)<3+doorMargin;
+  const holdShelves=garage?shelfZ< -1.32+shelfMargin:localX< -3+shelfMargin&&Math.abs(shelfZ)<5+shelfMargin;
+  const holdBench=garage?localX>.4-benchMargin&&Math.abs(benchZ)<1.32+benchMargin:localX>3-benchMargin&&Math.abs(benchZ-2.9)<2.7+benchMargin;
+  const next=byShelves?"Storage":byBench?craft:byExit?"Exit":holdShelves?"Storage":holdBench?craft:"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
   weather.update(now);

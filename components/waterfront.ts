@@ -1,3 +1,4 @@
+import {offsets,type RoomLayout} from "@/lib/room-layout";
 import {masonry} from "./room-masonry";
 import {harbor} from "./room-harbor";
 import {furnish} from "./workshop-fixtures";
@@ -6,7 +7,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export async function loadInterior(store:Store,progress:(value:number)=>void){
+export async function loadInterior(store:Store,progress:(value:number)=>void,plan:RoomLayout){
  const garage=store.building_type==="garage";
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
@@ -24,11 +25,20 @@ export async function loadInterior(store:Store,progress:(value:number)=>void){
   shell.scene.add(door);
  }
  masonry(shell.scene,lights.scene,garage);
- const occupied=furnish(shell.scene,fixtures.scene,store);
+ const {side,bench,rack}=offsets(plan,garage);
+ const furniture=new T.Group();
+
+ shell.scene.add(furniture);
+ const occupied=furnish(furniture,fixtures.scene,store,bench,rack,side);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
-  prop.position.set(x,y,z);prop.rotation.y=yaw;prop.scale.setScalar(scale);
-  shell.scene.add(prop);
+  prop.position.set(side*x,y,z);prop.rotation.y=side*yaw;prop.scale.setScalar(scale);
+  const onBench=garage?x>2:x>0&&z>0;
+  if(onBench){
+   const center=garage?-.38:2.9;
+   prop.position.z=center+side*(z-center)+bench;
+  }else if(garage?z< -1.8:x<0)prop.position.z+=rack;
+  furniture.add(prop);
  }
  if(garage){
   place("Zephyr",-2.44,1.15,.22,1.19,1.12);
@@ -51,7 +61,7 @@ export async function loadInterior(store:Store,progress:(value:number)=>void){
  return {building:shell.scene,port:port.scene};
 }
 
-export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,refresh:()=>void,progress:(value:number)=>void){
+export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,plan:RoomLayout,refresh:()=>void,progress:(value:number)=>void){
  const manager=new T.LoadingManager();
  let loaded=false;
  manager.onProgress=(_,done,total)=>progress(.75+.23*done/total);
@@ -114,7 +124,8 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  const fill=new T.PointLight(0xffbf79,garage?3:12,garage?3.5:5);
  fill.position.set(garage?1.48:-3.8,garage?2.15:3,garage?-1.4:2.7);scene.add(fill);
  scene.add(new T.HemisphereLight(0xc0d9ff,0x865334,.53));
- const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(garage?2.23:5.26,1.45,garage?.385:3.665);scene.add(desk);
+ const layout=offsets(plan,garage);
+ const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(layout.side*(garage?2.23:5.26),1.45,layout.bench+(garage ? -.38 : 2.9)+layout.side*.765);scene.add(desk);
  const tide=harbor(scene,port,garage);
  return {floor,tide,ready:()=>loaded,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
 }

@@ -1,6 +1,6 @@
 import * as T from "three";
 
-export function fittings(scene:T.Scene){
+export function fittings(scene:T.Object3D){
   const wood=new T.MeshStandardMaterial({color:0x866036,roughness:.92});
   const half=Math.PI/2;
   for(let i=0;i<10;i++){

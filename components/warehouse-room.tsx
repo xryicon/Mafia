@@ -5,11 +5,17 @@ import "./warehouse-room.css";
 import {createClient} from "@/lib/supabase/client";
 import {useRouter} from "next/navigation";
 import dynamic from "next/dynamic";
-const RoomPanel=dynamic(()=>import("./warehouse-panel"));
+const RoomPanel=dynamic(()=>import("./warehouse-panel"),{loading:()=> <div role="status" className="wh-opening">Opening…</div>});
+import {GameIcon} from "./game-icon";
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
-export function WarehouseRoom({store}:{store:Store}){
+import {RoomEditor} from "./room-editor";
+import {readLayout,type RoomLayout} from "@/lib/room-layout";
+export function WarehouseRoom({store,player}:{store:Store;player:string}){
+ const layoutKey="blackwater.room.v1."+player+"."+store.id;
+ const [plan,setPlan]=useState<RoomLayout|null>(null);
+ useEffect(()=>setPlan(readLayout(layoutKey)),[layoutKey]);
  const [used,setUsed]=useState(store.used);
  useEffect(()=>setUsed(store.used),[store.id,store.used]);
  const [menu,setMenu]=useState(false);
@@ -18,6 +24,11 @@ export function WarehouseRoom({store}:{store:Store}){
  const [progress,setProgress]=useState(0);
  const [failed,setFailed]=useState(false);
  const [near,setNear]=useState("");
+ const roomName=garage?"Garage":"Warehouse";
+ const prompt=near==="Storage"?["inventory","Open Storage",used+" / "+store.capacity+" units"]:
+  near==="Exit"?["arrow","Exit "+roomName.toLowerCase(),"Back to properties"]:
+  near==="Install station"?["tools","Install station","Crafting unavailable"]:
+  ["tools","Craft items","Crafting station"];
  const pose=useRef({x:0,z:garage?2.73:8.55,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
@@ -34,24 +45,25 @@ export function WarehouseRoom({store}:{store:Store}){
   const sync=()=>{const active=document.pointerLockElement===ref.current;setLocked(active);if(active)setMenu(false);};
   const action=(e:KeyboardEvent)=>{
    if(e.key==="Escape")setMenu(false);
-   if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
+   if(e.defaultPrevented||menu||progress<1||failed||e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
    e.preventDefault();useObject(near);
   };
   document.addEventListener("pointerlockchange",sync);window.addEventListener("keydown",action);
   return ()=>{document.removeEventListener("pointerlockchange",sync);window.removeEventListener("keydown",action);};
- },[near,panel]);
+ },[near,panel,menu,progress,failed]);
  useEffect(()=>{
+  if(!plan)return;
   let disposed=false,stop:(()=>void)|undefined;
   const input=keys.current;
   const report=(value:number)=>{if(!disposed)setProgress(value);};
-  setProgress(0);setFailed(false);
+  setNear("");setProgress(0);setFailed(false);
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
-   const building=await loadInterior(store,report);
+   const building=await loadInterior(store,report,plan);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,plan);
   }).catch(()=>{if(!disposed)setFailed(true);});
   return ()=>{disposed=true;stop?.();input.clear();};
- },[store.id,store.building_type,store.station_space]);
+ },[store.id,store.building_type,store.station_space,plan]);
  useEffect(()=>{
   const check=()=>{
    if(store.lease&&Date.parse(store.lease.ends_at)<=Date.now())location.replace("/warehouses");
@@ -61,10 +73,14 @@ export function WarehouseRoom({store}:{store:Store}){
   window.addEventListener("pageshow",restore);
   return ()=>{clearInterval(timer);window.removeEventListener("pageshow",restore);};
  },[store.lease?.ends_at]);
- const craft="/crafting?building="+store.id;
+
  return <><main className={"wh-room"+(garage?" wh-garage":"")}>
-  <canvas tabIndex={0} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
-  <button className="wh-toggle" hidden={locked} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();setMenu(!menu);}}>
+  <canvas tabIndex={0} onPointerDownCapture={e=>{
+    if(e.button===0&&document.pointerLockElement===e.currentTarget&&near&&!panel&&!menu&&progress===1){
+     e.stopPropagation();useObject(near);
+    }
+   }} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Press E or tap the nearby action. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
+  <button className="wh-toggle" hidden={locked} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();keys.current.clear();setMenu(!menu);}}>
    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
   </button>
   <div id="wh-actions" data-open={menu}>
@@ -86,15 +102,24 @@ export function WarehouseRoom({store}:{store:Store}){
    <a href="/warehouses">Back to properties</a>
   </section>}
   {failed&&<p role="alert">Couldn’t open this room. <button onClick={()=>location.reload()}>Retry</button></p>}
-  {near&&!menu&&!panel&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
+  {near&&!menu&&!panel&&progress===1&&!failed&&<button className="wh-use" key={near} aria-keyshortcuts="E" onClick={()=>useObject(near)}>
+   <kbd aria-hidden="true">E</kbd><GameIcon name={prompt[0]} size={23}/>
+   <span><strong>{prompt[1]}</strong><small>{prompt[2]}</small></span>
+   <span className="wh-tap" aria-hidden="true">Tap</span>
+  </button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}
   <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
-   {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={{...store,used}}/>}
+   {store.station_space?<button className="wh-craft-button" onClick={()=>useObject("Craft items")}>Craft items</button>:<StationInstall store={{...store,used}}/>}
+   <button onClick={()=>useObject("Arrange room")}>Arrange room</button>
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
- </main>{panel&&<RoomPanel garage={garage} building={store.id} name={panel} onUsage={setUsed} close={()=>{setPanel("");if(panel==="Workbench")router.refresh();ref.current?.focus({preventScroll:true});}}/>}</>;
+ </main>{panel==="Arrange room"&&plan?<RoomEditor garage={garage} plan={plan} close={()=>setPanel("")} save={draft=>{
+  localStorage.setItem(layoutKey,JSON.stringify(draft));
+  pose.current={x:0,z:garage?2.73:8.55,yaw:0,pitch:0};
+  setPlan({...draft});setPanel("");setNear("");setProgress(0);
+ }}/> :panel&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={()=>{setPanel("");if(panel==="Craft items")router.refresh();ref.current?.focus({preventScroll:true});}}/>}</>;
 }
 
 function StationInstall({store}:{store:Store}){
@@ -131,7 +156,7 @@ function StationInstall({store}:{store:Store}){
   }catch{setError("Connection interrupted. Retry to check the same installation safely.");}
   finally{lock.current=false;setBusy(false);}
  }
- return <><button className="wh-install" onClick={open} title="Install crafting station">Workbench</button>
+ return <><button className="wh-install" onClick={open} title="Install crafting station">Install station</button>
   <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} aria-label="Crafting station">
    <small>Workshop · {store.code}</small><h2>Crafting station</h2>
    {quote&&<div>Install a workbench along the right wall for {money(quote.cost)}. It reserves {quote.space} storage units.

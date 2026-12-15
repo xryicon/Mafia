@@ -15,7 +15,7 @@ export default async function Warehouses({searchParams}:{searchParams:Promise<{e
   const store=data.stores.find(s=>s.id===enter);
   if(!store||!["warehouse","garage"].includes(store.building_type)||store.locked||store.construction_status!=="ready"||
    (store.lease&&(!store.lease.active||!(Date.parse(store.lease.ends_at)>Date.now()))))notFound();
-  return <WarehouseRoom store={store}/>;
+  return <WarehouseRoom key={store.id} player={data.player_id} store={store}/>;
  }
  return <WarehouseOverview initial={data}/>;
 }
