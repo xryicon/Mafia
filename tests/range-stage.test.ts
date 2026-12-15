@@ -28,3 +28,21 @@ test("the Blender hall retains separate architectural meshes",()=>{
  const names=new Set(asset.nodes.map((node:{name:string})=>node.name));
  for(const name of ["Floor","West","East","Pendants","Backwall","Partitions","Lettering","Rafters"])assert.ok(names.has(name),name);
 });
+
+test("the interior contains lit, textured geometry independent of the fallback picture",()=>{
+ const file=readFileSync("public/art/range-interior.glb");
+ const asset=JSON.parse(file.toString("utf8",20,20+file.readUInt32LE(12)));
+ for(const name of ["Steel","Slab","Brick","Oak"]){
+  const material=asset.materials.find((m:{name:string})=>m.name===name);
+  assert.ok(material?.normalTexture && material.pbrMetallicRoughness.baseColorTexture,name);
+ }
+ for(const mesh of asset.meshes){
+  for(const primitive of mesh.primitives){
+   assert.ok("NORMAL" in primitive.attributes);
+   assert.ok("TEXCOORD_0" in primitive.attributes);
+  }
+ }
+ for(const name of ["Moonlight","Filament"]){
+  assert.ok(asset.materials.find((m:{name:string})=>m.name===name)?.emissiveFactor);
+ }
+});
