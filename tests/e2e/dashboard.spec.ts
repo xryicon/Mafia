@@ -21,7 +21,7 @@ test("command dashboard uses real game actions and district destinations",async(
  await expect(map.locator(".atlas-water")).toBeAttached();
  await expect(map.locator(".atlas-fixed")).toHaveAttribute("viewBox","0 0 1200 635");
  await expect(map.getByRole("link",{name:/Forest/})).toBeVisible();
- await page.getByRole("link",{name:"View District",exact:true}).click();
+ await map.getByRole("button",{name:"Select The Waterfront",exact:true}).press("Enter");
  await expect(page).toHaveURL(/\/districts\/the-waterfront$/);
  await page.goto("/dashboard");await page.getByRole("button",{name:"Find a Job",exact:true}).click();
  const modal=page.getByRole("dialog");await expect(modal).toBeVisible();
@@ -36,19 +36,17 @@ test("command dashboard uses real game actions and district destinations",async(
  await expect(modal.getByRole("button",{name:"Collect 0 units",exact:true})).toBeDisabled();
  await page.keyboard.press("Escape");await expect(modal).not.toBeVisible();
  await expect(page.locator(".command-production")).toContainText("Whiskey crates");
- await page.getByLabel("Select district",{exact:true}).selectOption("the-waterfront");
- await page.getByRole("button",{name:"Travel",exact:true}).click();await expect(page).toHaveURL(/\/districts\/the-waterfront$/);
 });
 test("reference dashboard renders on desktop, tablet and mobile with working panels",async({page,request})=>{
  await request.post("http://127.0.0.1:54329/__visual_world",{headers:{Authorization:"Bearer "+token}});
  await page.setViewportSize({width:1672,height:941});await page.goto("/dashboard");await page.emulateMedia({reducedMotion:"reduce"});
  await expect(page.locator(".command-player-name")).toContainText("HarborBoss");
- await expect(page.locator(".command-gangs")).toContainText("Cobalto Family");
+ await expect(page.locator(".command-dashboard h2").filter({hasText:/^(Territory Control|Quick Travel|Strategic Properties|Available Plots|Recent Activity|Gang Influence|Telegram Office|District:)/i})).toHaveCount(0);
  await expect.poll(()=>page.locator(".command-portrait").evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
  await expect(page.getByLabel("Inventory stock")).toHaveCount(0);await expect(page.getByRole("meter",{name:"Health",exact:true})).toHaveAttribute("aria-valuenow","100");await expect(page.getByRole("meter",{name:"Armour",exact:true})).toHaveAttribute("aria-valuenow","0");
  await expect(page.locator(".command-atlas").getByRole("link",{name:/Telegram Office/i})).toHaveCount(0);
  await expect(page.locator(".command-office-marker")).toHaveCount(0);
- await expect(page.locator(".command-telegram")).toBeVisible();
+ await expect(page.locator(".command-right,.command-summary-grid")).toHaveCount(0);
  const dashboardBounds=await page.locator(".command-dashboard").boundingBox();console.log("COMMAND_DESKTOP_BOUNDS "+JSON.stringify(dashboardBounds));
  await capture(page,"command-desktop");
  for(const width of [1448,1024,768,375]){
@@ -58,7 +56,7 @@ test("reference dashboard renders on desktop, tablet and mobile with working pan
   expect(wallet!.y).toBeGreaterThanOrEqual(header!.y);expect(wallet!.y+wallet!.height).toBeLessThanOrEqual(header!.y+header!.height);
   if(width===375){await page.evaluate(()=>scrollTo(0,0));await capture(page,"command-mobile");await capture(page,"command-mobile-full",true);await page.locator(".command-player-stats").scrollIntoViewIfNeeded();await capture(page,"dashboard-vitals-mobile");}
  }
- await page.locator(".command-telegram").getByRole("link",{name:/Open Telegrams/}).click();await expect(page).toHaveURL(/\/telegrams$/);
+ await page.locator(".estate-nav a[href='/telegrams']").click();await expect(page).toHaveURL(/\/telegrams$/);
  await page.goto("/dashboard");await page.locator(".command-season").getByRole("link",{name:"View Leaderboard",exact:true}).click();
  await expect(page).toHaveURL(/\/seasons\?view=rankings$/);
 });

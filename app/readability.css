@@ -31,7 +31,7 @@
 .command-city :is(.control-layout,.owner-workspace,.staff-layout) h3 { font-size:19px; }
 
 /* Dashboard: preserve the atlas, give its working panels room to breathe. */
-.command-dashboard { grid-template-columns:260px minmax(0,1fr) 310px; gap:14px; font-size:15px; padding:14px; }
+.command-dashboard { grid-template-columns:260px minmax(0,1fr); gap:14px; font-size:15px; padding:14px; }
 .command-dashboard .command-panel { padding:15px; }
 .command-summary-grid,.command-economy-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .command-dashboard .command-panel-head { flex-wrap:wrap; align-items:center; margin-bottom:13px; }
@@ -146,7 +146,7 @@
 /* Switch layouts before larger type crowds the data. */
 @media (max-width:1600px) {
  .command-header-bell { display:none; }
- .command-dashboard { grid-template-columns:245px minmax(0,1fr) 290px; }
+ .command-dashboard { grid-template-columns:245px minmax(0,1fr); }
  .market-columns { grid-template-columns:220px minmax(0,1fr) 290px; }
  .market-lot { grid-template-columns:minmax(175px,1.4fr) 1fr 105px; }
  .market-lot>div:nth-child(2),.market-lot>div:nth-child(3) { display:none; }
