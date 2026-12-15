@@ -73,3 +73,25 @@ test("inventory coalesces refresh bursts and ignores an older read after equipme
  const oldResponse=page.waitForResponse(r=>r.url().endsWith('/rpc/inventory_state'));release();await (await oldResponse).finished();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await expect(page.getByRole("button",{name:"Utility: Pickaxe",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Refresh inventory",exact:true})).toBeEnabled();
 });
+
+test("slot moves preview immediately and roll back when rejected",async({page,request})=>{
+ await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{full:true,storage:true}});
+ await page.goto("/inventory");
+ await page.setViewportSize({width:1672,height:1600});
+ const source=page.locator(".inv-slot .inv-item").filter({hasText:"Pickaxe"});
+ const target=page.locator('[data-slot="20"]');
+ const original=await source.locator("..").getAttribute("data-slot");
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>{release=resolve;});
+ await page.route("**/rest/v1/rpc/inventory_action",async route=>{
+  await hold;
+  await route.fulfill({json:{error:"Inventory changed. Try again."}});
+ });
+ try{
+  await source.dragTo(target);
+  await expect(target).toContainText("Pickaxe");
+ }finally{release();}
+ await expect(page.locator(".inv-notice.error")).toContainText("Inventory changed");
+ await expect(page.locator('[data-slot="'+original+'"]')).toContainText("Pickaxe");
+ await expect(target).not.toContainText("Pickaxe");
+});

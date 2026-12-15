@@ -140,3 +140,25 @@
 .inv-simple .inv-selected{scroll-margin-bottom:20px}
 @media(min-width:1151px){.inv-simple{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}}
 @media(max-width:1150px){.inv-simple .inv-loadout-grid{min-height:0}}
+
+/* Keep controls and slot targets in place as results arrive. */
+.inv-dock .inv-slot-grid{grid-auto-rows:1fr}
+.inv-dock .inv-slot-grid .inv-item{overflow:visible}
+.inv-dock .inv-slot-grid .inv-item-art{overflow:hidden}
+.inv-dock [data-drag-source=true]{opacity:.45}
+.inv-dock[data-drag-active=true] .inv-drop-target{
+ outline:2px solid #edc37d;
+ outline-offset:1px;
+ box-shadow:0 0 16px #dbab5a44;
+ border-radius:3px;
+}
+.inv-dock .inv-feedback{
+ position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+ width:max-content;max-width:90vw;z-index:10;pointer-events:none;
+ box-shadow:0 6px 24px #0006;animation:inv-feedback-out .22s ease 2s forwards;
+}
+@keyframes inv-feedback-out{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:no-preference){
+ .inv-dock .inv-item,.inv-dock .inv-gear-slot{transition:opacity .12s,border-color .12s,box-shadow .12s}
+}
+.inv-dock .inv-slot-grid{position:relative}
