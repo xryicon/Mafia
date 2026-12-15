@@ -34,3 +34,5 @@ https://creativecommons.org/publicdomain/zero/1.0/
   Edit: Freesound high-quality MP3 preview; mono 44.1 kHz. Playback follows the M4's configured reload time.
 
 Licenses and source descriptions verified 2026-09-14. The game serves these files itself; players do not contact the source websites. Attribution is retained as a courtesy.
+
+- wood.wav — Six edited mono steps from [Steps in wood floor](https://opengameart.org/content/steps-in-wood-floor) by mikeask, CC0 1.0.
