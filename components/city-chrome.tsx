@@ -3,6 +3,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {PRISON_PATH,prisonAllowsPath,type PrisonState} from "@/lib/prison";
 import {usePathname,useRouter} from "next/navigation";
+import {FeatureGate} from "./feature-gate";
 import {createClient} from "@/lib/supabase/client";
 import {money} from "@/lib/game";
 import type {CityState} from "@/lib/city";
@@ -75,7 +76,7 @@ export function CityChrome({children}:{children:React.ReactNode}){
    </div>
   </details></div></header>
   {stale&&<div className="estate-connection" role="status">Connection paused. <button onClick={()=>void refresh()}>Refresh city status</button></div>}
-  <main id="main">{custody?.jailed&&!prisonAllowsPath(path)?<p className="control-layout">Transferring you to Blackwater Island Prison…</p>:children}</main>
+  <main id="main">{custody?.jailed&&!prisonAllowsPath(path)?<p className="control-layout">Transferring you to Blackwater Island Prison…</p>:<FeatureGate path={path}>{children}</FeatureGate>}</main>
   {!blank&&<footer className="estate-footer"><Brand href="/dashboard"/><p>A PLAYER-DRIVEN CRIME ECONOMY <span>│</span> AMBITION LIVES HERE.</p><nav aria-label="Game information"><Link href="/seasons">Seasons</Link><Link href="/players">Players</Link><Link href="/support">Help</Link></nav><small>SAME PLAYERS.<br/>A DIFFERENT TOMORROW.</small></footer>}
   {data&&!data.username_claimed&&<UsernameGate/>}
  </div>;

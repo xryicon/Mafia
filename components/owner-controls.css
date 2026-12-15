@@ -1,0 +1,20 @@
+.op .ops-live{background:#0d191c;padding:clamp(14px,2vw,30px);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;color:#d4dfdd}
+.ops-live header,.ops-live form{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0}
+.ops-live form{align-items:end;justify-content:flex-start}
+.ops-live p,.ops-live span,.ops-live small{font-size:13px;color:#aabeba;line-height:1.55}
+.ops-live h2{color:#f0dfc0;font-size:21px;margin:20px 0 8px}
+.ops-live label{font-size:13px}
+.op .ops-live :is(input:not([type=checkbox]),button,details){display:block;color:#ede8d9;background:#142427;border:1px solid #35494b;border-radius:7px;padding:12px;max-width:100%;margin:5px 0;font:inherit}
+.op .ops-live input[type=number]{width:115px}
+.op .ops-live input[type=search],.op .ops-live dialog input{width:min(100%,320px)}
+.ops-live summary,.ops-live button{cursor:pointer}
+.op .ops-live button:hover{border-color:var(--gold)}
+.ops-live button:disabled{opacity:.55}
+.ops-live b,.ops-live [role=alert]{color:#ffac8c}
+.ops-live b,.ops-live em{display:inline-block;font-size:12px;margin-left:10px}
+.ops-live em{color:#82d8b8;font-style:normal}
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:7px;margin:16px 0}
+.op .ops-grid button{text-align:left;padding:16px}
+.ops-grid small{display:block;margin-top:8px}
+.ops-live dialog{position:fixed;inset:0;margin:auto;background:#102123;color:#ede8d9;border:1px solid #997951;border-radius:12px;width:min(420px,94vw);padding:24px}
+.ops-live dialog::backdrop{background:#000b}

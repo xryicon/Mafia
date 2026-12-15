@@ -41,7 +41,7 @@ test("Owner can manage simulated players without live actions",async({page,conte
  const shot=(name:string)=>page.screenshot({path:"test-results/owner-"+name+".jpg",quality:86,animations:"disabled"});
  await page.setViewportSize({width:1500,height:1000});
  await page.goto("/owner");
- await expect(page.getByRole("navigation",{name:"Owner navigation"}).getByRole("button")).toHaveCount(23);
+ await expect(page.getByRole("navigation",{name:"Owner navigation"}).getByRole("button")).toHaveCount(25);
  await shot("home");
  await page.getByLabel("Find controls").fill("simulate");
  await page.getByLabel("Find controls").press("Enter");
@@ -76,4 +76,33 @@ test("Owner can manage simulated players without live actions",async({page,conte
  page.once("dialog",d=>d.accept());await click("Reset simulation");
  await expect(page.locator(".op-events")).not.toContainText("Taylor won");
  expect(writes).toEqual([]);
+});
+
+test("Owner closes and reopens a room type and investigates gains",async({page,context})=>{
+ test.skip(process.env.GAME_TEST_FIXTURE!=="1","Isolated fixtures");
+ await context.addCookies([{name:"sb-127-auth-token",value:cookie,domain:"localhost",path:"/"}]);
+ const closed:Record<string,string>={};
+ await page.route("**/rpc/owner_controls",route=>{
+  const {input}=route.request().postDataJSON();
+  if(input.mode==="switch"){
+   if(input.closed)closed[input.feature]=input.note;else delete closed[input.feature];
+  }
+  return route.fulfill({json:input.mode==="activity"?[{id:1,handle:"Sample",name:"Wood",created_at:"2026-12-01T10:00:00Z",delta:2,flagged:true,freq:4,amount:8,source_rpc:"woodcutting_action",reason:"Harvest"}]:{catalog:["warehouses","garages"],closed,history:[]}});
+ });
+ await page.goto("/owner");
+ const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await click("Feature switches");
+ await page.locator(".ops-grid button").filter({hasText:"Warehouses"}).click();
+ await page.getByPlaceholder("Optional public message").fill("Maintenance");
+ await click("Confirm closure");
+ await expect(page.locator(".ops-grid")).toContainText("Maintenance");
+ expect(closed).toEqual({warehouses:"Maintenance"});
+ await page.locator(".ops-grid button").filter({hasText:"Warehouses"}).click();
+ await click("Confirm reopening");
+ await expect(page.locator(".ops-live h2").first()).toContainText("0 closed");
+ await click("Item activity");
+ await page.locator(".ops-live summary").click();
+ await expect(page.locator(".ops-live")).toContainText("woodcutting_action");
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

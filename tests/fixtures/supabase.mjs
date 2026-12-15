@@ -190,6 +190,7 @@ const server = http.createServer(async(req,res) => {
  if(url.pathname==="/rest/v1/rpc/player_profile"){let raw="";for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);send(200,readProfile(state,p.p_player));return;}
  if(url.pathname==="/rest/v1/rpc/profile_description"){let raw="";for await(const chunk of req)raw+=chunk;send(200,saveDescription(state,JSON.parse(raw)));return;}
  if(url.pathname==="/rest/v1/rpc/season_profile"){send(200,{is_self:true,avatar_url:state.player.avatar_url||"/art/command-portrait.jpg",handle:state.player.handle,current_season:season.name,current:[{metric:"cash",label:"Cash",score:state.player.cash,rank:1}],previous:[],hall_of_fame:[]});return;}
+ if(url.pathname==="/rest/v1/rpc/closed_features"){send(200,{});return;}
  if(url.pathname==="/rest/v1/rpc/staff_state"){send(200,staff());return;}
  if(url.pathname==="/__reset_world"&&process.env.GAME_TEST_FIXTURE==="1"){resetWorld();travel=travelWorld(state,()=>mining.catalog);send(200,{ok:true});return;}
  if(url.pathname==="/__visual_world"&&process.env.GAME_TEST_FIXTURE==="1"){

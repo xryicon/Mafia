@@ -1,3 +1,4 @@
+import {RoomGate,ClosedNotice} from "@/components/feature-gate";
 import {requireUser} from "@/lib/auth";
 import {createClient} from "@/lib/supabase/server";
 import {WarehouseOverview} from "@/components/warehouse-overview";
@@ -15,7 +16,10 @@ export default async function Warehouses({searchParams}:{searchParams:Promise<{e
   const store=data.stores.find(s=>s.id===enter);
   if(!store||!["warehouse","garage"].includes(store.building_type)||store.locked||store.construction_status!=="ready"||
    (store.lease&&(!store.lease.active||!(Date.parse(store.lease.ends_at)>Date.now()))))notFound();
-  return <WarehouseRoom key={store.id} initial={data} store={store}/>;
+  const {data:closed}=await(await createClient()).rpc("closed_features");
+  const key=store.building_type+"s";
+  if(closed&&key in closed)return <ClosedNotice note={closed[key]}/>;
+  return <RoomGate kind={store.building_type}><WarehouseRoom key={store.id} initial={data} store={store}/></RoomGate>;
  }
  return <WarehouseOverview initial={data}/>;
 }
