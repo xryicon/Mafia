@@ -46,3 +46,18 @@ test("interrupted mining shifts retry safely with one reward reservation",async(
  await page.goto('/districts/mines-and-quarries?mine=mine-0');let interrupted=false;await page.route('**/rest/v1/rpc/mining_action',async route=>{if(!interrupted){interrupted=true;await route.fetch();await route.abort('failed');}else await route.continue();});
  await page.locator('.mine-desktop-details').getByRole('button',{name:'Start mining shift',exact:true}).click();await page.getByRole('button',{name:'Retry same request'}).click();await expect(page.getByRole('status')).toContainText('Mining shift started');await expect(page.locator('.header-cash')).toContainText('$10,000');await expect(page.locator('.mine-equipment')).toContainText('99 condition');await expect(page.locator('.mine-shift')).toHaveCount(1);
 });
+
+test("switch sites without losing filters or starting a shift",async({page})=>{
+ await page.goto("/districts/mines-and-quarries");
+ await page.getByRole("button",{name:/Open to you/}).click();
+ await expect(page.locator(".mine-card")).toHaveCount(4);
+ const picker=page.getByLabel("Switch mine");
+ await picker.selectOption("mine-0");
+ await page.getByRole("button",{name:"Next open site"}).click();
+ await expect(page.locator(".mine-site-title h1")).toHaveText("Crown Stone Quarry");
+ await picker.selectOption("mine-3");
+ await expect(page.locator(".mine-desktop-details")).toContainText("Private extraction rights");
+ await page.getByRole("button",{name:"Back to Mines & Quarries"}).click();
+ await expect(page.locator(".mine-card")).toHaveCount(4);
+ await expect(page.locator(".mine-shift")).toHaveCount(0);
+});
