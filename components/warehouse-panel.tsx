@@ -48,7 +48,7 @@ export default function RoomPanel({building,name,close,garage,onUsage,code}:{cod
 }
 
 function Shelves({initial,building,onUsage}:{onUsage:(n:number)=>void;initial:InventoryState;building:string}){
- const h=useInventory(initial),d=h.data,store=d.stores.find(s=>s.id===building);
+ const h=useInventory(initial,()=>window.dispatchEvent(new Event("blackwater:placed"))),d=h.data,store=d.stores.find(s=>s.id===building);
  const [move,setMove]=useState<Move>();
  const {ghost,drag,over,surface,dragProps}=useIconDrag<Move>((index,value)=>{
   if(h.busy||!d.playable||move||index!==(value.action==="store"?0:1))return;

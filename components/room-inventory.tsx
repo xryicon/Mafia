@@ -26,7 +26,7 @@ function Satchel(){
 
 type Item={key:string;name:string;detail:string;good:string;count:number;weight:number};
 const empty=()=>Array<string>(6).fill("");
-export function RoomInventory({data,open,hidden,show,close,stale}:{data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;stale:boolean}){
+export function RoomInventory({data,open,hidden,show,close,stale,resumeLook}:{data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;resumeLook:()=>void;stale:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
  const [slots,setSlots]=useState(empty),[selected,select]=useState(""),[query,search]=useState(""),[error,setError]=useState(false);
  const [active,activate]=useState(-1);
@@ -56,6 +56,7 @@ export function RoomInventory({data,open,hidden,show,close,stale}:{data:Inventor
  const matches=carried.filter(i=>(i.name+" "+i.detail).toLowerCase().includes(query.trim().toLowerCase()))
   .sort((a,b)=>sort==="weight"?(b.weight??0)-(a.weight??0):sort==="count"?(b.count??0)-(a.count??0):a.name.localeCompare(b.name));
  function save(next:string[]){
+  if(next.some((v,i)=>v&&v!==slots[i]))window.dispatchEvent(new Event("blackwater:placed"));
   setSlots(next);
   try{localStorage.setItem(key,JSON.stringify(next));setError(false)}catch{setError(true)}
  }
@@ -66,7 +67,7 @@ export function RoomInventory({data,open,hidden,show,close,stale}:{data:Inventor
   next[index]=id;
   save(next);select(id);activate(index);
  }
- function choose(index:number){
+ function choose(index:number,mouse=matchMedia("(pointer:fine)").matches){
   const entry=lookup(slots[index]);
   if(open){
    if(item)assign(index,item.key);
@@ -75,6 +76,7 @@ export function RoomInventory({data,open,hidden,show,close,stale}:{data:Inventor
    return;
   }
   activate(index);
+  if(mouse)resumeLook();
  }
  useEffect(()=>{
   if(!open)return;
@@ -103,7 +105,7 @@ export function RoomInventory({data,open,hidden,show,close,stale}:{data:Inventor
     const entry=lookup(id),name=entry?.name||(id?"Unavailable":"Empty");
     return <button key={index} aria-label={"Slot "+(index+1)+" · "+name} title={name} data-ri-slot={index} data-drop={over===index} aria-pressed={open?!!entry&&selected===id:active===index} data-active={open?!!entry&&selected===id:active===index}
      {...(open&&entry?dragProps(id):{})}
-     onClick={()=>choose(index)}
+     onClick={e=>choose(index,(e.nativeEvent as PointerEvent).pointerType==="mouse"||(!e.detail&&matchMedia("(pointer:fine)").matches))}
      onContextMenu={e=>{e.preventDefault();if(open)save(slots.map((k,i)=>i===index?"":k))}}>
       <kbd>{index+1}</kbd>{entry?icon(entry,43):<span>{id?"–":"+"}</span>}
       {entry?.count!==undefined&&<b>{entry.count.toLocaleString()}</b>}

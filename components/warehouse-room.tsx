@@ -50,14 +50,18 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
  const keys=useRef(new Set<string>());
+ function resumeLook(){
+  const canvas=ref.current;
+  if(!canvas)return;
+  canvas.focus({preventScroll:true});
+  if(document.pointerLockElement||!canvas.requestPointerLock)return;
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* A canvas click can retry after a browser lock restriction. */}
+ }
  function closePanel(){
   if(panel!=="Inventory")void refreshBag();
   setPanel("");
-  const canvas=ref.current;
-  canvas?.focus({preventScroll:true});
-  if(resume.current&&canvas&&!document.pointerLockElement){
-   try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* Browser may require another click. */}
-  }
+  if(resume.current)resumeLook();
+  else ref.current?.focus({preventScroll:true});
   resume.current=false;
   if(panel==="Craft items")router.refresh();
  }
@@ -183,7 +187,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   </footer>
   {moving&&<RoomEditor storage={moving==="rack"} status={status} act={placementAction}/>}
  </main>
- <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel}/>
+ <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
  {panel&&panel!=="Inventory"&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 
