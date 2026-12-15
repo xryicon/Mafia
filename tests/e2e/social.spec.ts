@@ -21,7 +21,7 @@ test("reference navigation removes chat and retains account destinations",async(
  await expect(page.locator(".estate-brand .brand-online")).toContainText("2 online");
  await page.getByLabel("Player menu",{exact:true}).click();
  const menu=page.locator(".estate-account-menu");
- await expect(menu.getByRole("link")).toHaveText(["My profile","Leaderboards","Support","Account & security"]);
+ await expect(menu.getByRole("link")).toHaveText(["My profile","Admin Panel","Leaderboards","Support","Account & security"]);
  await expect(menu.getByRole("button",{name:"Log out",exact:true})).toBeVisible();
  await expect(menu.locator(".account-identity,.estate-player-name,.header-power,.header-rank")).toHaveCount(0);
  await expect(menu.getByRole("link",{name:"Leaderboards"})).toHaveAttribute("href","/seasons?view=rankings");
@@ -42,8 +42,19 @@ test("reference navigation removes chat and retains account destinations",async(
  await menu.locator("summary").click();
  await menu.getByRole("link",{name:"Support",exact:true}).click();await expect(page).toHaveURL(/\/support$/);
  await expect(menu.locator(".player-popover")).toBeHidden();
- await page.goto("/owner");await expect(page.getByRole("heading",{name:"Owner panel",exact:true})).toBeVisible();
+ await menu.locator("summary").click();
+ await menu.getByRole("link",{name:"Admin Panel",exact:true}).click();
+ await expect(page).toHaveURL(/\/owner$/);
+ await expect(page.getByRole("heading",{name:"Owner panel",exact:true})).toBeVisible();
+ await expect(menu.locator(".player-popover")).toBeHidden();
+ await page.route("**/rest/v1/rpc/city_status",async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,json:{...await response.json(),permissions:[]}});
+ });
  await page.setViewportSize({width:375,height:812});await page.goto("/support");await expect(page.getByLabel("Message the city")).toHaveCount(0);
+ await expect(page.locator(".estate-brand .brand-online")).toContainText("2 online");
+ await menu.locator("summary").click();
+ await expect(menu.getByRole("link")).toHaveText(["My profile","Leaderboards","Support","Account & security"]);
  await expect(nav.getByRole("link")).toHaveCount(7);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 test("respect directory keeps global ranks while searching and filtering online",async({page,context})=>{
