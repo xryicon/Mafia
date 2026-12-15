@@ -56,9 +56,15 @@ test("choose ammunition quantity, top up by drag, and restack on mobile",async({
 
 test("broken weapon scrapping confirms destruction and safely retries without duplicate scrap",async({page,request})=>{
  await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{brokenWeapon:true}});await page.goto("/inventory");await page.getByRole("button",{name:"Secondary weapon: Homemade pistol",exact:true}).click();
- page.once("dialog",d=>d.dismiss());await page.getByRole("button",{name:"Scrap weapon",exact:true}).click();await expect(page.getByRole("button",{name:"Secondary weapon: Homemade pistol",exact:true})).toBeVisible();
+ await expect(page.locator(".inv-selected").getByRole("button",{name:"Move",exact:true})).toHaveCount(0);await page.getByRole("button",{name:"Scrap weapon",exact:true}).click();
+ const modal=page.getByRole("dialog",{name:"Scrap weapon?"});
+ await expect(modal).toContainText("Homemade pistol");
+ await expect(modal).toContainText("cannot be undone");
+ await modal.getByRole("button",{name:"Cancel"}).click();
+ await expect(modal).toBeHidden();
+ await expect(page.getByRole("button",{name:"Secondary weapon: Homemade pistol",exact:true})).toBeVisible();
  let first=true;await page.route("**/rest/v1/rpc/inventory_action",async route=>{if(route.request().postDataJSON().p_action==="scrap_weapon"&&first){first=false;await route.fetch();await route.abort();}else await route.continue();});
- page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Scrap weapon",exact:true}).click();await page.getByRole("button",{name:"Retry safely",exact:true}).click();await expect(page.getByRole("button",{name:"Secondary weapon, empty",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Scrap weapon",exact:true}).click();await modal.getByRole("button",{name:"Confirm scrap"}).click();await page.getByRole("button",{name:"Retry safely",exact:true}).click();await expect(page.getByRole("button",{name:"Secondary weapon, empty",exact:true})).toBeVisible();
  await expect(page.locator(".inv-slot .inv-item").filter({hasText:"Scrap metal"})).toContainText("×1");await page.reload();await expect(page.locator(".inv-slot .inv-item").filter({hasText:"Scrap metal"})).toContainText("×1");
 });
 

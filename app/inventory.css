@@ -162,3 +162,11 @@
  .inv-dock .inv-item,.inv-dock .inv-gear-slot{transition:opacity .12s,border-color .12s,box-shadow .12s}
 }
 .inv-dock .inv-slot-grid{position:relative}
+
+.inv-dialog.inv-scrap{position:fixed;inset:0;margin:auto;text-align:left}
+.inv-scrap #scrap-warning{margin:20px 0;color:#ced5cc}
+.inv-scrap #scrap-warning strong{color:#e3c795}
+.inv-scrap-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:12px}
+.inv-scrap-actions .inv-gold{margin:0}
+.inv-workbench .inv-grid-move{display:none}
+@media (max-width:760px),(any-pointer:coarse){.inv-workbench .inv-grid-move{display:flex;margin:8px 0}}
