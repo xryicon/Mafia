@@ -12,7 +12,7 @@ test.beforeEach(async({context,request})=>{
 test("command dashboard uses real game actions and district destinations",async({page})=>{
  await page.setViewportSize({width:1672,height:941});await page.goto("/dashboard");
  await expect(page.getByRole("group",{name:"Blackwater command map"})).toBeVisible();
- await expect(page.locator(".command-player-stats")).toContainText("$10,000");
+ await expect(page.locator(".header-cash")).toContainText("$10,000");
  await expect(page.getByRole("button",{name:"Select The Waterfront",exact:true})).toHaveAttribute("aria-pressed","true");
  const map=page.locator(".command-atlas");
  await expect(map.locator('[aria-current="location"]')).toHaveAccessibleName("Select The Waterfront");
@@ -26,13 +26,13 @@ test("command dashboard uses real game actions and district destinations",async(
  await page.goto("/dashboard");await page.getByRole("button",{name:"Find a Job",exact:true}).click();
  const modal=page.getByRole("dialog");await expect(modal).toBeVisible();
  await modal.getByRole("button",{name:"Start operation",exact:true}).first().click();
- await expect(page.locator(".command-player-stats")).toContainText("$10,250");
+ await expect(page.locator(".header-cash")).toContainText("$10,250");
  await expect(modal).toContainText("+10 power");
  await expect(modal.locator(".command-job .command-button").first()).toBeDisabled();
  await modal.getByRole("button",{name:"Close actions"}).click();
  await page.getByRole("button",{name:"Production",exact:true}).click();
  await modal.getByRole("button",{name:"Buy · $3,000",exact:true}).click();
- await expect(page.locator(".command-player-stats")).toContainText("$7,250");
+ await expect(page.locator(".header-cash")).toContainText("$7,250");
  await expect(modal.getByRole("button",{name:"Collect 0 units",exact:true})).toBeDisabled();
  await page.keyboard.press("Escape");await expect(modal).not.toBeVisible();
  await expect(page.locator(".command-production")).toContainText("Whiskey crates");
@@ -108,7 +108,7 @@ test("personal health supports future overheal without stock counters",async({pa
  await page.setViewportSize({width:1672,height:1000});await page.goto("/dashboard");await page.getByRole("button",{name:"Refresh city",exact:true}).click();
  const health=page.getByRole("meter",{name:"Health",exact:true}),armour=page.getByRole("meter",{name:"Armour",exact:true});
  await expect(health).toHaveAttribute("aria-valuemax","120");await expect(health).toHaveAttribute("aria-valuenow","120");await expect(armour).toHaveAttribute("aria-valuenow","40");
- await expect(page.locator(".command-player-stats dt")).toHaveText(["Cash","Health","Armour","Operations","District heat"]);
+ await expect(page.locator(".command-player-stats dt")).toHaveText(["Health","Armour","Operations"]);
  await expect(page.getByLabel("Inventory stock")).toHaveCount(0);await page.locator(".command-player-stats").scrollIntoViewIfNeeded();await capture(page,"dashboard-vitals-boost");
  mode="ending";await page.getByRole("button",{name:"Refresh city",exact:true}).click();await expect(health).toHaveAttribute("aria-valuenow","100");await expect(health).toHaveAttribute("aria-valuemax","100");
  mode="injured";await page.getByRole("button",{name:"Refresh city",exact:true}).click();await expect(health).toHaveAttribute("aria-valuenow","37");

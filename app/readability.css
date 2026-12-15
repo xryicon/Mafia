@@ -272,3 +272,44 @@
 .command-vital-armour .command-vital-track>i{background:linear-gradient(90deg,#496675,#8aaebd)}
 .command-vital-track>em{position:absolute;right:0;bottom:0;height:4px;background:#d6ae71}
 @media(prefers-reduced-motion:reduce){.command-vital-track>i{transition:none}}
+
+/* Dashboard artwork and shortcut layout */
+.sidebar-icon {
+  display:block;
+  width:36px;
+  height:36px;
+  flex:none;
+  background:url('/art/sidebar-icons.webp') no-repeat;
+  background-size:500% 500%;
+  filter:drop-shadow(0 2px 2px #0008);
+}
+.command-player-stats dt {gap:6px;color:#efe2c8}
+.command-player-stats>div {gap:5px;flex-wrap:wrap;padding:4px 0}
+.command-player-stats dd {min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.command-player-stats dd>small {white-space:normal}
+.command-dashboard .command-player-stats>.command-vital {padding:5px 0;gap:0 6px}
+.command-player-stats .command-vital-number {white-space:normal;text-align:right;overflow-wrap:anywhere}
+.command-player-stats .command-vital-track {border-radius:5px;height:8px;margin-bottom:4px}
+.command-dashboard .command-player-stats>div:not(.command-vital) {display:flex}
+.command-quick>.quick-actions-heading,.command-quick>.quick-actions-editor {grid-column:1/-1;flex-wrap:wrap;min-width:0}
+.command-quick .quick-actions-heading h3 {display:block;letter-spacing:1px}
+.command-quick .quick-actions-editor li,.command-quick .quick-actions-save {flex-wrap:wrap}
+.command-dashboard .command-quick>.command-button {
+  display:grid;grid-template-columns:40px minmax(0,1fr) 14px;gap:7px;
+  min-height:50px;padding:4px 8px;align-items:center;
+  background:linear-gradient(115deg,#25241e,#111818 70%);
+  color:#f0dfc0;border:1px solid #987949;border-radius:2px;
+  box-shadow:inset 0 1px #ffdf9920,0 2px 4px #0004;
+  font-family:Georgia,serif;line-height:1.2;
+}
+.command-quick>.command-button .sidebar-icon {width:40px;height:40px}
+.command-quick>.command-button>span {text-align:left;white-space:normal;overflow-wrap:anywhere}
+.command-quick>.command-button>svg:last-child {display:block;width:14px}
+.command-dashboard .command-quick>.command-button:is(:hover,:focus-visible) {
+  background:linear-gradient(115deg,#53391c,#251e15);
+  border-color:#efbd72;color:#fff0d4;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .command-quick>.command-button .sidebar-icon {transition:transform .16s ease}
+  .command-quick>.command-button:is(:hover,:focus-visible) .sidebar-icon {transform:translateY(-1px)}
+}

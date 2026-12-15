@@ -1,24 +1,25 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
+import {SidebarIcon} from "./sidebar-icon";
 import {GameIcon} from "./game-icon";
 const actions=[
- {id:"operations",label:"Plan an Operation",icon:"operations",dialog:"jobs"},
- {id:"range",label:"Shooting Range",icon:"target",href:"/shooting-range"},
- {id:"resources",label:"Explore Resources",icon:"pickaxe",href:"/districts/mines-and-quarries"},
- {id:"bins",label:"Scavenging",icon:"bin",href:"/bin-diving"},
- {id:"refineries",label:"Refineries",icon:"production",href:"/refineries"},
- {id:"production",label:"Production",icon:"tools",dialog:"production"},
- {id:"jobs",label:"Find a Job",icon:"briefcase",dialog:"jobs"},
- {id:"casino",label:"Casino",icon:"bank",href:"/casino"},
- {id:"inventory",label:"Inventory",icon:"inventory",href:"/inventory"},
- {id:"warehouses",label:"Warehouses",icon:"inventory",href:"/warehouses"},
- {id:"market",label:"Market",icon:"trade",href:"/market"},
- {id:"bank",label:"Bank",icon:"bank",href:"/bank"},
- {id:"gangs",label:"Gangs",icon:"people",href:"/gangs"},
- {id:"telegrams",label:"Telegrams",icon:"mail",href:"/telegrams"},
- {id:"skills",label:"Skills",icon:"respect",href:"/skills"},
- {id:"crafting",label:"Crafting",icon:"tools",href:"/crafting"},
+ {id:"operations",label:"Plan an Operation",dialog:"jobs"},
+ {id:"range",label:"Shooting Range",href:"/shooting-range"},
+ {id:"resources",label:"Explore Resources",href:"/districts/mines-and-quarries"},
+ {id:"bins",label:"Scavenging",href:"/bin-diving"},
+ {id:"refineries",label:"Refineries",href:"/refineries"},
+ {id:"production",label:"Production",dialog:"production"},
+ {id:"jobs",label:"Find a Job",dialog:"jobs"},
+ {id:"casino",label:"Casino",href:"/casino"},
+ {id:"inventory",label:"Inventory",href:"/inventory"},
+ {id:"warehouses",label:"Warehouses",href:"/warehouses"},
+ {id:"market",label:"Market",href:"/market"},
+ {id:"bank",label:"Bank",href:"/bank"},
+ {id:"gangs",label:"Gangs",href:"/gangs"},
+ {id:"telegrams",label:"Telegrams",href:"/telegrams"},
+ {id:"skills",label:"Skills",href:"/skills"},
+ {id:"crafting",label:"Crafting",href:"/crafting"},
 ] as const;
 const defaults=actions.slice(0,8).map(a=>a.id as string);
 export function DashboardQuickActions({playerId,onAction}:{playerId:string;onAction:(action:"jobs"|"production")=>void}){
@@ -35,6 +36,6 @@ export function DashboardQuickActions({playerId,onAction}:{playerId:string;onAct
    <fieldset><legend>Show shortcuts</legend>{actions.map(action=><label key={action.id}><input type="checkbox" checked={draft.includes(action.id)} onChange={event=>setDraft(event.target.checked?[...draft,action.id]:draft.filter(id=>id!==action.id))}/>{action.label}</label>)}</fieldset>
    <button className="command-more" onClick={()=>setDraft([...defaults])}>Reset to default</button>
    <div className="quick-actions-save"><button className="command-button" onClick={save}>Save shortcuts</button><button className="command-button" onClick={()=>{setEditing(false);setError("");}}>Cancel</button></div>
-  </div>:<>{selected.map(id=>{const action=actions.find(a=>a.id===id)!;const content=<><GameIcon name={action.icon}/><span>{action.label}</span><GameIcon name="arrow" size={16}/></>;return "href" in action?<Link key={id} className="command-button" href={action.href}>{content}</Link>:<button key={id} className="command-button" onClick={()=>onAction(action.dialog)}>{content}</button>;})}{!selected.length&&<p>No shortcuts selected. Use Customize to add some.</p>}</>}
+  </div>:<>{selected.map(id=>{const action=actions.find(a=>a.id===id)!;const content=<><SidebarIcon name={action.id}/><span>{action.label}</span><GameIcon name="arrow" size={16}/></>;return "href" in action?<Link key={id} className="command-button" href={action.href}>{content}</Link>:<button key={id} className="command-button" onClick={()=>onAction(action.dialog)}>{content}</button>;})}{!selected.length&&<p>No shortcuts selected. Use Customize to add some.</p>}</>}
  </section>;
 }

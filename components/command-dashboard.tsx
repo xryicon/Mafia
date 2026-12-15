@@ -1,8 +1,9 @@
 "use client";
-import {DashboardTravelHeat} from "./district-travel";
+import {DashboardTravelSync} from "./district-travel";
 import {powerText} from "@/lib/power-text";
 import Link from "next/link";
 import {DashboardTutorial} from "./dashboard-tutorial";
+import {SidebarIcon} from "./sidebar-icon";
 import {DashboardQuickActions} from "./dashboard-quick-actions";
 import {useCallback,useEffect,useRef,useState,type ReactNode,type CSSProperties} from "react";
 import {useRouter} from "next/navigation";
@@ -137,13 +138,10 @@ export function CommandDashboard({initial}:{initial:DashboardData}){
    <p className="command-player-rank"><GameIcon name="shield" size={15}/>{playerRank}</p><p className="command-player-quote">“Power moves people.”</p>
    <div className="command-level"><div><small>{game.player.xp.toLocaleString("en-US")} {progress.next?"/ "+progress.next.value.toLocaleString("en-US"):""} power</small></div><Meter value={progress.percent} label="Progress to next power rank"/><small>{progress.next?"Next rank: "+progress.next.name:"Highest configured rank"}</small></div>
    <dl className="command-player-stats">
-    <div><dt><GameIcon name="coins"/>Cash</dt><dd>{money(game.player.cash)}</dd></div>
-    
     <PlayerVitalBars vitals={data.vitals?.season_id===game.season.id?data.vitals:null} now={now}/>
-    <div><dt><GameIcon name="bolt"/>Operations</dt><dd><span className={cooldown?"":"command-green"}>{cooldown?until(game.player.job_ready_at,now):playing?"Ready":"Paused"}</span></dd></div>
-    <DashboardTravelHeat/>
+    <div><dt><SidebarIcon name="bolt"/>Operations</dt><dd><span className={cooldown?"":"command-green"}>{cooldown?until(game.player.job_ready_at,now):playing?"Ready":"Paused"}</span></dd></div>
    </dl>
-   <div className="command-location"><GameIcon name="pin" size={23}/><span>Current district</span><strong>{d?.name??"City map"}<small>Blackwater</small></strong></div>
+   <DashboardTravelSync/>
    <DashboardQuickActions playerId={game.player.id} onAction={setDialog}/>
    <div className="command-player-art"><img src="/art/harbor-small.webp" alt="" width={640} height={360}/><p>Every fortune<br/>has a dark side.</p></div>
    <p className="command-player-signature">BLACKWATER <small>A PLAYER-DRIVEN CRIME ECONOMY</small></p>
