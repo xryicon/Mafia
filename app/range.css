@@ -30,3 +30,22 @@
 
 .range-lane:has(canvas[data-ready="true"]) .range-target{opacity:0}
 .range-lane canvas:not([data-ready="true"]){opacity:0}
+.range-gallery-nav{display:none}
+.range-board:has([data-gallery]) .range-gallery-nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px;background:#0b1112;color:#dec495}
+.range-board:has([data-gallery]) .range-gallery-nav button{min-height:42px}
+.range-board:has([data-gallery]) .range-intro{position:static;inset:auto;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;padding:12px;background:#0b1112;backdrop-filter:none}
+.range-board:has([data-gallery]) .range-intro :is(h2,svg,.range-kicker,p:not(.range-kicker)),
+.range-board:has([data-gallery]) :is(.range-lane-number,.range-next-round,.range-round-track,.range-shot-result,.range-reticle){display:none}
+.range-board:has([data-gallery]) .range-scoreboard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.range-lane[data-gallery].at-rest{cursor:grab}
+.range-lane[data-gallery].at-rest:active{cursor:grabbing}
+.range-lane[data-gallery].in-session{cursor:crosshair}
+.range-board:has([data-gallery]) .range-reload-progress{position:static;transform:none;width:auto;margin:auto}
+.range-touch{display:none}
+.range-board:fullscreen{overflow:auto;display:flex;flex-direction:column;justify-content:safe center}
+.range-board:fullscreen .range-lane{height:min(78dvh,62vw);aspect-ratio:auto}
+@media (pointer:coarse),(max-width:780px){
+ .range-touch{display:flex;gap:4px;touch-action:none}
+ .range-touch button{min-width:44px;user-select:none;touch-action:none}
+ .range-gallery-nav>span{display:none}
+}

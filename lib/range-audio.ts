@@ -1,3 +1,4 @@
+import {woodSteps} from "./wood-step";
 // Recorded sounds are bundled with the game; provenance and CC0 licenses are in public/audio/range/CREDITS.md.
 export const RANGE_AUDIO = {
  shot: "/audio/range/colt-1911-shot.mp3",
@@ -6,7 +7,8 @@ export const RANGE_AUDIO = {
  m4Reload: "/audio/range/m4-carbine-reload.mp3",
  ambient: "/audio/range/indoor-range.mp3",
 } as const;
-type RangeSound = keyof typeof RANGE_AUDIO;
+const assets={...RANGE_AUDIO,wood:"/audio/range/wood.wav"};
+type RangeSound = keyof typeof assets;
 type RangeEffect = Exclude<RangeSound,"ambient">;
 
 export class RangeAudio {
@@ -46,6 +48,7 @@ export class RangeAudio {
   this.set(this.enabled, this.volume);
   // Small effect files load independently of the longer room recording.
   if (this.enabled) {
+   void this.load("wood").catch(()=>this.onError());
    const effects:RangeEffect[]=weaponGoodId==="m4-carbine"?["m4Shot","m4Reload"]:["shot","reload"];
    await Promise.all(effects.map(effect=>this.load(effect)));
   }
@@ -58,7 +61,7 @@ export class RangeAudio {
   if (pending) return pending;
   const context = this.context!;
   const task = (async () => {
-   const response = await fetch(RANGE_AUDIO[kind], {
+   const response = await fetch(assets[kind], {
     signal: AbortSignal.any([this.abort.signal, AbortSignal.timeout(15000)]),
     credentials: "same-origin",
    });
@@ -73,6 +76,11 @@ export class RangeAudio {
   return task;
  }
 
+ private footfall=woodSteps();
+ step(){
+  const buffer=this.buffers.get("wood");
+  if(buffer&&this.canPlay()&&this.context&&this.master)this.footfall(this.context,this.master,buffer);
+ }
  private canPlay() {
   return !!this.context && this.context.state === "running" && this.enabled && this.volume > 0 && !this.closed && !document.hidden;
  }
