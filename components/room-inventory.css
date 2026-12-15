@@ -1,0 +1,36 @@
+.ri-dock,.ri-bar,.ri-grid button,.ri-info,.ri-stats{display:flex;align-items:center}
+.ri-dock{position:fixed;z-index:1000;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:7px;filter:drop-shadow(0 5px 10px #0009)}
+.ri-bar{gap:4px;justify-content:center}
+.ri-bar button,.ri-bag{position:relative;overflow:hidden;display:grid;place-items:center;width:clamp(38px,12vw,57px);aspect-ratio:1;padding:2px;cursor:pointer;background:linear-gradient(145deg,#243133ee,#091012ee);border:1px solid #aa8b5880;color:#dcc8a4;border-radius:4px;transition:background .15s,border-color .15s}
+.ri-bar button:hover,.ri-bar button:focus-visible,.ri-bar button[data-active=true],.ri-bag:hover{background:#324642;border-color:#ecc47c}
+.ri-bar kbd,.ri-bag kbd,.ri-bar b{position:absolute;left:4px;top:3px;font:600 11px/1 Arial,sans-serif;color:#f6d69d;text-shadow:0 1px 3px #000,0 1px 2px #000;z-index:1}
+.ri-bar b{inset:auto 2px 2px auto;color:#fff4d4;background:#071012bd;padding:2px}
+.ri-bar button>span{font:18px Georgia,serif;color:#b5c7be70}
+.ri-bar .commodity-art{max-width:90%;max-height:90%;pointer-events:none}
+.ri-bar img,.ri-grid img{width:100%;height:100%;object-fit:contain}
+.ri-sheet.wh-sheet{width:min(720px,94vw);max-height:90dvh;overflow:hidden;background:linear-gradient(150deg,#1c3032,#091417 65%);border-color:#b7965f99;box-shadow:0 18px 80px #000b}
+.ri-sheet[open]{display:flex;flex-direction:column}
+.ri-sheet .wh-title{font:29px Georgia,serif;background:#0b1417b8}
+.ri-body{overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;padding:16px 20px;scrollbar-color:#826b46 #0c1517}
+.ri-stats,.ri-info{justify-content:space-between}
+.ri-stats,.ri-bottom>span,.ri-grid small{font:13px/1.45 Arial,sans-serif;color:#bcc9c3}
+.ri-body progress{width:100%;accent-color:#d6b57a;height:7px;display:block;margin:7px 0 15px}
+.ri-body input{font:16px Georgia,serif;background:#081114b8;border:1px solid #92836166;color:#ffe8bc;width:100%;padding:11px 13px;margin-bottom:12px}
+.ri-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ri-grid button{background:#0b181bcc;color:#f1ddbc;padding:9px;gap:10px;border:1px solid #b39c6e4a;cursor:grab;text-align:left;font:17px Georgia,serif;transition:background .15s,border-color .15s}
+.ri-grid button:hover,.ri-grid button[aria-pressed=true]{background:linear-gradient(115deg,#493821,#152324);border-color:#d3ac69}
+.ri-grid small{display:block;margin-top:3px;font-size:12px}
+.ri-grid b{margin-left:auto;font:14px Arial,sans-serif;color:#efc37f}
+.ri-grid :is(picture,svg){flex-shrink:0;pointer-events:none}
+.ri-sheet h3,.ri-info strong{font:21px Georgia,serif;color:#f7d8a4;margin:18px 0 10px}
+.ri-bottom{flex-shrink:0;padding:10px 20px 16px;background:#0b1316;border-top:1px solid #b9945659}
+.ri-info{gap:6px;min-height:32px}
+.ri-info strong{margin:0 auto 0 0}
+.ri-info button{border:1px solid #a68b5688;padding:7px;color:#edcc93;background:#182427;cursor:pointer}
+.ri-bottom .ri-bar{margin-top:11px}
+main.wh-room button.wh-use{bottom:max(21%,150px)}
+main.wh-room button.wh-grab{bottom:max(10%,84px)}
+@media(pointer:coarse){main.wh-room button.wh-use{bottom:42%}main.wh-room button.wh-grab{bottom:33%}}
+@media(max-width:610px){.ri-body,.ri-bottom{padding:10px}.ri-grid{grid-template-columns:1fr}.ri-grid button{padding:5px;font-size:16px}.ri-info strong{font-size:17px}.ri-sheet .wh-title{font-size:22px}.ri-sheet .wh-title button{font-size:13px}.ri-bar .commodity-art{width:34px!important;height:34px!important}.ri-body .commodity-art{width:42px!important;height:42px!important}}
+@media(max-height:500px){.ri-sheet[open]{display:grid;grid-template-columns:1fr minmax(270px,42%);grid-template-rows:auto minmax(0,1fr);height:94dvh}.ri-sheet .wh-title{grid-column:1/-1;padding:5px 10px}.ri-grid{grid-template-columns:1fr}.ri-bottom{overflow:auto;padding:8px}.ri-bottom .ri-bar{display:grid;grid-template-columns:repeat(3,50px)}.ri-bar button,.ri-bag{width:44px}main.wh-room button.wh-use{bottom:118px}main.wh-room button.wh-grab{bottom:65px;left:auto;right:4%;transform:none}}
+@media(prefers-reduced-motion:no-preference){.ri-sheet[open]{animation:ri-enter .16s ease-out}@keyframes ri-enter{from{opacity:0;transform:translateY(7px)}}}

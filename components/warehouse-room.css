@@ -183,3 +183,9 @@
 .wh-move kbd,.wh-grab kbd{font:bold 12px Arial,sans-serif;border:1px solid currentColor;padding:2px 4px;margin-right:6px;border-radius:3px}
 @media(pointer:coarse),(max-width:780px){.wh-move kbd,.wh-grab kbd{display:none}.wh-room .wh-grab{bottom:30%}.wh-room .wh-move button{padding:7px;font-size:14px}}
 @media(pointer:coarse) and (orientation:landscape){.wh-room .wh-grab{bottom:8%;left:44%}.wh-room .wh-move{top:3%;bottom:auto}}
+
+.wh-move [role=status]{font:600 13px Arial,sans-serif;padding:0 12px;color:#ff9e94}
+.wh-move[data-ready=true] [role=status]{color:#87f0b5}
+.wh-room .wh-move .wh-save:disabled{background:#332328;color:#ffbab0;cursor:default}
+.wh-room canvas[data-moving]+button~.wh-reticle{outline:1px solid #fff9;outline-offset:4px}
+@media(max-width:600px){.wh-move [role=status]{width:100%;text-align:center;padding:5px}}

@@ -1,4 +1,4 @@
-import {offsets,type RoomLayout} from "@/lib/room-layout";
+import {centers,positions,garageProps,footprint,offsets,type RoomLayout} from "@/lib/room-layout";
 import {masonry} from "./room-masonry";
 import {harbor} from "./room-harbor";
 import {furnish} from "./workshop-fixtures";
@@ -24,18 +24,47 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   door.position.z=side*(garage?4:12);
   shell.scene.add(door);
  }
+ // The cabinet and sill share one oak mesh in the garage GLB.
+ const cabinet=new T.Group();
+ if(garage){
+  const oak=shell.scene.getObjectByName("oak") as T.Mesh;
+  const geometry=oak.geometry,vertices=geometry.getAttribute("position");
+  const index=geometry.index,top:number[]=[],sill:number[]=[];
+  oak.updateWorldMatrix(true,false);
+  const point=new T.Vector3();
+  for(let i=0;i<(index?.count??vertices.count);i+=3){
+   const a=index?index.getX(i):i;
+   point.fromBufferAttribute(vertices,a).applyMatrix4(oak.matrixWorld);
+   (point.y>1.088?top:sill).push(a,index?index.getX(i+1):i+1,index?index.getX(i+2):i+2);
+  }
+  const cover=oak.clone();
+  cover.geometry=geometry.clone();cover.geometry.setIndex(top);
+  geometry.setIndex(sill);cabinet.add(cover);
+  for(const name of ["red","red001","steel001","rubber"]){
+   const part=shell.scene.getObjectByName(name);
+   if(part)cabinet.attach(part);
+  }
+  shell.scene.add(cabinet);
+ }
  masonry(shell.scene,lights.scene,garage);
 
- const furniture=new T.Group();
-
- shell.scene.add(furniture);
- function arrange(value:RoomLayout){
- furniture.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
- furniture.clear();
- const {side,bench,rack,push,slide,turned}=offsets(value,garage);
- furniture.rotation.y=turned?Math.PI/2:0;
- furniture.position.set(turned ? .99 : 0,0,turned?-1.08:0);
- const occupied=furnish(furniture,fixtures.scene,store,bench,rack,side,push,slide,turned);
+ const groups={bench:new T.Group(),rack:new T.Group(),props:new T.Group(),fixed:new T.Group()};
+ const objects={bench:new T.Group(),rack:new T.Group()};
+ const {side,bench,rack,push,slide,turned}=offsets(plan,garage);
+ const base=centers(plan,garage);
+ const origin=new T.Vector3(turned ? .99 : 0,0,turned?-1.08:0);
+ const angle=turned?Math.PI/2:0;
+ for(const key of ["bench","rack"] as const){
+  const center=base[key],local=groups[key],rotation=center.r*Math.PI/2;
+  local.position.copy(origin).sub(new T.Vector3(center.x,0,center.z)).applyAxisAngle(new T.Vector3(0,1,0),-rotation);
+  local.rotation.y=angle-rotation;
+  objects[key].add(local);
+  shell.scene.add(objects[key]);
+ }
+ const props=new T.Group();props.add(groups.props);
+ for(const group of [groups.fixed,groups.props]){group.rotation.y=angle;group.position.copy(origin)}
+ shell.scene.add(groups.fixed,props);
+ const occupied=furnish(groups,fixtures.scene,store,bench,rack,side,push,slide,turned);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
   prop.position.set(side*x,y,z);prop.rotation.y=side*yaw;prop.scale.setScalar(scale);
@@ -50,7 +79,8 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
    prop.position.set(-z-1.08,y,-x-.99);
    prop.rotation.y=-yaw-Math.PI/2;
   }
-  furniture.add(prop);
+  const group=onBench?groups.bench:garage?(id==="Zephyr"||id==="Roadmaster"?groups.props:groups.rack):groups.fixed;
+  group.add(prop);
  }
  if(garage){
   place("Zephyr",-2.44,1.15,.22,1.19,1.12);
@@ -70,9 +100,25 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   place("Coffee",-4.21,0,3.93,-1.17,1.06);
   for(let i=0;i<5;i++)place("Coffee",4.1+.73*(i%3),0,-5.95+Math.floor(i/3)*.74,i*1.41,1.05+i*.042);
  }
+ function arrange(value:RoomLayout){
+  const items=positions(value,garage);
+  for(const key of ["bench","rack"] as const){
+   const {x,z,r}=items[key];
+   objects[key].position.set(x,0,z);objects[key].rotation.y=r*Math.PI/2;
+  }
+  if(garage){
+   const result=garageProps(value,[footprint("bench",items.bench,true),footprint("rack",items.rack,true)]);
+   props.scale.x=result.sign*(turned?1:-side);
+   cabinet.scale.x=-result.sign;
+   for(const group of [props,cabinet]){
+    group.rotation.y=result.rear?-Math.PI/2:0;
+    group.position.set(result.rear?-.7:0,0,result.rear?-1:0);
+    group.visible=result.boxes.length>0;
+   }
+  }
  }
  arrange(plan);
- return {building:shell.scene,port:port.scene,arrange};
+ return {building:shell.scene,port:port.scene,arrange,objects};
 }
 
 export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,plan:RoomLayout,refresh:()=>void,progress:(value:number)=>void){
@@ -141,9 +187,9 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
 
  const desk=new T.PointLight(0xffad48,2.4,3);scene.add(desk);
  function moveLamp(value:RoomLayout){
-  const layout=offsets(value,garage);
-  const x=layout.side*((garage?2.23:5.26)+layout.push),z=layout.bench+(garage ? -.38 : 2.9)+layout.side*.765;
-  desk.position.set(layout.turned?z+.99:x,1.45,layout.turned?-x-1.08:z);
+  const b=positions(value,garage).bench;
+  desk.position.set(.765,1.45,-.05).applyAxisAngle(new T.Vector3(0,1,0),b.r*Math.PI/2);
+  desk.position.x+=b.x;desk.position.z+=b.z;
  }
  moveLamp(plan);
  const tide=harbor(scene,port,garage);

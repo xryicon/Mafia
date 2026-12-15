@@ -3,13 +3,16 @@ import type {Store} from "@/lib/inventory";
 
 // Blender models face +Z in glTF. Repeat furniture via instancing, keeping
 // the number of draw calls independent of how full the player's property is.
-export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,rack:number,side:number,push:number,slide:number,turned:boolean){
+export function furnish(groups:Record<string,T.Group>,library:T.Group,store:Store,bench:number,rack:number,side:number,push:number,slide:number,turned:boolean){
  const garage=store.building_type==="garage";
  const capacity=garage?12:24;
  const used=Math.min(capacity,Math.ceil(capacity*store.used/Math.max(1,store.capacity)));
- const batches=new Map<T.Mesh,T.Matrix4[]>();
+ const batches=new Map<T.Group,Map<T.Mesh,T.Matrix4[]>>();
  const half=Math.PI/2;
  function add(id:string,x:number,y:number,z:number,yaw=0,w=1,h=w,d=w){
+  const group=id==="Joiner"||id==="Vise"?groups.bench:id==="Spare"?groups.props:!garage&&id==="Shipping"&&Math.abs(z)>=5?groups.fixed:groups.rack;
+  if(!batches.has(group))batches.set(group,new Map());
+  const batch=batches.get(group)!;
   if(id==="Joiner"||id==="Vise")z+=bench;
   else if(garage||x<0)z+=rack;
   // Face the aisle without mirroring lettering on the models.
@@ -27,8 +30,8 @@ export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,r
   const pose=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(w,h,d)).setPosition(x,y,z);
   source.traverse(mesh=>{
    if(!(mesh instanceof T.Mesh))return;
-   if(!batches.has(mesh))batches.set(mesh,[]);
-   batches.get(mesh)!.push(pose.clone().multiply(mesh.matrixWorld));
+   if(!batch.has(mesh))batch.set(mesh,[]);
+   batch.get(mesh)!.push(pose.clone().multiply(mesh.matrixWorld));
   });
  }
  library.updateMatrixWorld(true);
@@ -60,7 +63,7 @@ export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,r
    for(let j=0;j<n;j++)add("Shipping",cx,.992*j,cz,.027*Math.sin(j),1.23,1.35,1.4);
   }
  }
- for(const [mesh,transforms] of batches){
+ for(const [shell,batch] of batches)for(const [mesh,transforms] of batch){
   const inst=new T.InstancedMesh(mesh.geometry,mesh.material,transforms.length);
   inst.name=mesh.name;
   transforms.forEach((matrix,index)=>inst.setMatrixAt(index,matrix));
