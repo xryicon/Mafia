@@ -42,7 +42,7 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  await panel.getByRole("button",{name:"Close"}).click();
  await expect(panel).toBeHidden();
  await menu.click();
- await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000001");
+ await expect(menu).toBeVisible();
  await expect(page.locator(".wh-room canvas")).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
  await page.keyboard.down("w");
@@ -52,7 +52,14 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  await page.keyboard.press("e");
  const storage=page.getByRole("dialog",{name:"Storage",exact:true});
  await expect(storage.getByText("On the shelves")).toBeVisible();
+ await page.evaluate(()=>new MutationObserver(records=>{for(const r of records)for(const n of Array.from(r.addedNodes))if(n instanceof Element&&n.matches(".wh-arrival"))document.body.dataset.reloaded="yes";}).observe(document.body,{childList:true,subtree:true}));
  await storage.getByRole("button",{name:"Back to warehouse"}).click();
+ await expect(page.locator(".wh-use")).toContainText("Storage");
+ await menu.click();
+ await page.locator("#wh-links button").filter({hasText:"Storage"}).click();
+ await expect(storage.getByText("On the shelves")).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(page.locator("body")).not.toHaveAttribute("data-reloaded","yes");
  await expect(storage).toBeHidden();
  await expect(page.locator(".wh-room canvas")).toBeVisible();
  for(const id of ["unknown"]){
@@ -79,7 +86,7 @@ test("Garage entry opens smaller storage without vehicle or chop shop controls",
  await sound.click();
  await expect(page.getByLabel(/Garage interior/)).toBeVisible();
  await expect(page.locator(".wh-room [role=status]")).toHaveCount(0,{timeout:15000});
- await expect(page.locator(".wh-room footer a").first()).toHaveAttribute("href","/inventory?building=cccccccc-6000-4000-8000-000000000002");
+ await expect(menu).toBeVisible();
  await expect(page.locator(".wh-room footer")).toContainText("0 / 200");
  await menu.click();
  await page.keyboard.down("w");
@@ -88,7 +95,15 @@ test("Garage entry opens smaller storage without vehicle or chop shop controls",
  await page.keyboard.press("e");
  const shelves=page.getByRole("dialog",{name:"Storage",exact:true});
  await expect(shelves.getByText("On the shelves")).toBeVisible();
+ await shelves.getByRole("searchbox").fill("zzzzz");
+ await expect(shelves.getByText("No matches")).toHaveCount(2);
+ await shelves.getByRole("searchbox").clear();
+ await shelves.locator(".wh-stock").last().getByRole("button").first().click();
+ await page.getByRole("button",{name:"Confirm storage"}).click();
+ await expect(shelves.locator(".wh-stock").first().getByRole("button")).toHaveCount(1);
  await shelves.getByRole("button",{name:"Back to garage"}).click();
+ await menu.click();
+ await expect(page.locator("#wh-links")).toContainText("1 / 200");
  await expect(page.locator(".wh-garage")).not.toContainText(/Vehicle bays|Chop shop/i);
  await expect(page.locator('.wh-garage a[href="/chop-shop"]')).toHaveCount(0);
  await expect(page.locator(".wh-garage canvas")).toBeVisible();
