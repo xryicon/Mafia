@@ -105,3 +105,25 @@ test("readability across every game workspace at desktop and phone widths",async
   await page.goto(path);await noOverflow(page);
  }
 });
+
+test("waterfront opens registration on mobile and 4K",async({page})=>{
+ await page.clock.install();
+ await page.goto("/");
+ await expect(page.locator(".beta-clock")).toBeVisible();
+ await page.waitForLoadState("networkidle");
+ await page.clock.fastForward(8*86400000);
+ await expect(page.locator(".beta-open")).toBeVisible();
+ await expect(page.locator(".beta-countdown")).toHaveCount(0);
+ for(const [width,height] of [[390,844],[1440,900],[3840,2160]]){
+  await page.setViewportSize({width,height});
+  await loaded(page,".bw-hero img");
+  await noOverflow(page);
+  await expect(page.locator(".bw-hero-actions")).toBeInViewport({ratio:1});
+  await expect(page.locator(".bw-hero-bottom")).toBeInViewport({ratio:1});
+  await page.evaluate(async()=>{await Promise.all([...document.images].map(img=>{img.loading="eager";return img.decode()}))});
+  await page.screenshot({path:"test-results/waterfront-"+width+".jpg",quality:94,fullPage:true});
+  await page.getByLabel("Next scene").click();
+  await expect(page.locator(".waterfront-scenes")).toContainText("Downtown");
+  await page.getByLabel("Previous scene").click();
+ }
+});
