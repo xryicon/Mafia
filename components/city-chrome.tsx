@@ -66,6 +66,7 @@ export function CityChrome({children}:{children:React.ReactNode}){
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5"/></svg>
    </summary>
    <div className="player-popover" onClick={e=>{if((e.target as Element).closest("a")&&account.current)account.current.open=false;}}>
+    <Link href="/profile"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1Z"/></svg>My profile</Link>
     <Link href="/seasons?view=rankings"><GameIcon name="trophy" size={19}/>Leaderboards</Link>
     <Link href="/support"><GameIcon name="mail" size={19}/>Support</Link>
     <Link href="/account"><GameIcon name="shield" size={19}/>Account &amp; security</Link>

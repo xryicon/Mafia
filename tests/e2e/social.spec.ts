@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-import {cookie} from "../fixtures/identity.mjs";
+import {cookie,playerId} from "../fixtures/identity.mjs";
 test("signup reserves a public username and passes it to Auth",async({page})=>{
  test.skip(process.env.GAME_TEST_FIXTURE!=="1","Uses isolated fixture");
  await page.goto("/signup");await expect(page.getByLabel("Username",{exact:true})).toHaveAttribute("required","");
@@ -21,7 +21,7 @@ test("reference navigation removes chat and retains account destinations",async(
  await expect(page.locator(".estate-brand .brand-online")).toContainText("2 online");
  await page.getByLabel("Player menu",{exact:true}).click();
  const menu=page.locator(".estate-account-menu");
- await expect(menu.getByRole("link")).toHaveText(["Leaderboards","Support","Account & security"]);
+ await expect(menu.getByRole("link")).toHaveText(["My profile","Leaderboards","Support","Account & security"]);
  await expect(menu.getByRole("button",{name:"Log out",exact:true})).toBeVisible();
  await expect(menu.locator(".account-identity,.estate-player-name,.header-power,.header-rank")).toHaveCount(0);
  await expect(menu.getByRole("link",{name:"Leaderboards"})).toHaveAttribute("href","/seasons?view=rankings");
@@ -29,9 +29,17 @@ test("reference navigation removes chat and retains account destinations",async(
  await menu.locator(".player-popover").screenshot({animations:"disabled",path:"test-results/player-desktop.png"});
  await page.keyboard.press("Escape");await expect(menu.locator("summary")).toBeFocused();
  await expect(menu.locator(".player-popover")).toBeHidden();
+ await menu.locator("summary").click();
+ await menu.getByRole("link",{name:"My profile",exact:true}).click();
+ await expect(page).toHaveURL(new RegExp("/players/"+playerId+"$"));
+ await page.goto("/dashboard");
  await page.setViewportSize({width:375,height:812});await menu.locator("summary").click();
  const rect=await menu.locator(".player-popover").boundingBox();expect(rect!.x).toBeGreaterThanOrEqual(0);expect(rect!.x+rect!.width).toBeLessThanOrEqual(375);
  await page.screenshot({animations:"disabled",path:"test-results/player-mobile.png"});
+ await menu.getByRole("link",{name:"My profile",exact:true}).click();
+ await expect(page).toHaveURL(new RegExp("/players/"+playerId+"$"));
+ await expect(menu.locator(".player-popover")).toBeHidden();
+ await menu.locator("summary").click();
  await menu.getByRole("link",{name:"Support",exact:true}).click();await expect(page).toHaveURL(/\/support$/);
  await expect(menu.locator(".player-popover")).toBeHidden();
  await page.goto("/owner");await expect(page.getByRole("heading",{name:"Owner panel",exact:true})).toBeVisible();

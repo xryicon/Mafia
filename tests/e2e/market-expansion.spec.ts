@@ -36,7 +36,7 @@ test("A ready warehouse opens its private interior and rejects unknown IDs",asyn
  const menu=page.getByRole("button",{name:"Room menu"});
  await expect(page.locator(".wh-room footer a").first()).toBeHidden();
  await menu.click();
- await page.getByRole("button",{name:"Workbench"}).click();
+ await page.getByRole("button",{name:"Install station"}).click();
  const panel=page.getByRole("dialog",{name:"Crafting station"});
  await expect(panel).toContainText("12 storage units");
  await panel.getByRole("button",{name:"Close"}).click();
@@ -92,19 +92,81 @@ test("Garage entry opens smaller storage without vehicle or chop shop controls",
  await page.keyboard.down("w");
  try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:20000});}
  finally{await page.keyboard.up("w");}
+ await page.evaluate(()=>{
+  let count=0;
+  const start=OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start=function(when){
+   document.documentElement.dataset.placementCount=String(++count);
+   return start.call(this,when);
+  };
+ });
+ const sounds=()=>page.evaluate(()=>Number(document.documentElement.dataset.placementCount??0));
  await page.keyboard.press("e");
  const shelves=page.getByRole("dialog",{name:"Storage",exact:true});
  await expect(shelves.getByText("On the shelves")).toBeVisible();
  await shelves.getByRole("searchbox").fill("zzzzz");
  await expect(shelves.getByText("No matches")).toHaveCount(2);
  await shelves.getByRole("searchbox").clear();
- await shelves.locator(".wh-stock").last().getByRole("button").first().click();
+ const stock=shelves.locator(".wh-stock");
+ const src=await stock.last().locator(".wh-art").first().boundingBox(),dst=await stock.first().boundingBox();
+ await page.mouse.move(src!.x+src!.width/2,src!.y+src!.height/2);await page.mouse.down();
+ await page.mouse.move(dst!.x+dst!.width/2,dst!.y+dst!.height/2,{steps:12});
+ await expect(shelves.locator(".ri-ghost picture")).toHaveCount(1);
+ await expect(stock.first()).toHaveAttribute("data-over","true");
+ await page.screenshot({path:"test-results/storage-drag.jpg"});
+ await page.mouse.up();
+ expect(await sounds()).toBe(0);
  await page.getByRole("button",{name:"Confirm storage"}).click();
+ await expect.poll(sounds).toBe(1);
  await expect(shelves.locator(".wh-stock").first().getByRole("button")).toHaveCount(1);
+ await stock.first().getByRole("button").first().dragTo(stock.last());
+ await expect(page.getByRole("button",{name:"Confirm retrieval"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ expect(await sounds()).toBe(1);
  await shelves.getByRole("button",{name:"Back to garage"}).click();
  await menu.click();
  await expect(page.locator("#wh-links")).toContainText("1 / 200");
  await expect(page.locator(".wh-garage")).not.toContainText(/Vehicle bays|Chop shop/i);
  await expect(page.locator('.wh-garage a[href="/chop-shop"]')).toHaveCount(0);
  await expect(page.locator(".wh-garage canvas")).toBeVisible();
+ await sound.click();
+ await menu.click();
+ await page.keyboard.press("i");
+ const first=page.locator(".ri-goods button").first();
+ await first.click();await page.keyboard.press("1");
+ await expect(page.locator(".ri-bar button").first()).not.toHaveAttribute("aria-label",/Empty/);
+ expect(await sounds()).toBe(1);
+ await page.keyboard.press("Escape");
+ await menu.click();await sound.click();await menu.click();
+ await page.keyboard.press("i");
+ await expect(first).toHaveAttribute("aria-pressed","true");
+ await page.keyboard.press("2");
+ await expect(page.locator(".ri-bar button").nth(1)).toHaveAttribute("aria-pressed","true");
+ await expect.poll(sounds).toBe(2);
+});
+
+test("hotbar keeps mouse look across selection and inspection",async({page,request})=>{
+ await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
+ await page.goto("/warehouses");
+ await page.getByRole("link",{name:"Enter garage",exact:true}).click();
+ await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+ const captured=()=>page.evaluate(()=>document.pointerLockElement===document.querySelector(".wh-room canvas"));
+ await page.locator(".ri-bar button").first().click();
+ await expect.poll(captured).toBe(true);
+ for(const key of ["2","6","1"]){
+  await page.keyboard.press(key);
+  await expect(page.locator(".ri-bar button").nth(Number(key)-1)).toHaveAttribute("aria-pressed","true");
+  expect(await captured()).toBe(true);
+  await page.keyboard.press("f");
+  await expect(page.getByRole("dialog",{name:"Inventory"})).toBeVisible();
+  await expect.poll(captured).toBe(false);
+  if(key==="6")await page.getByRole("button",{name:"Back to room"}).click();
+  else await page.keyboard.press("Escape");
+  await expect.poll(captured).toBe(true);
+ }
+ await page.evaluate(()=>document.dispatchEvent(new MouseEvent("mousemove",{movementX:524})));
+ await page.waitForTimeout(300);
+ await page.keyboard.down("a");
+ try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:15000});}
+ finally{await page.keyboard.up("a");}
 });

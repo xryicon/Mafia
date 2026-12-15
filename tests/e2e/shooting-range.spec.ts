@@ -15,6 +15,39 @@ async function start(page:Page){await page.goto("/shooting-range");await page.ge
 async function aim(page:Page,lane:number){const el=page.getByRole("button",{name:"Shooting lane",exact:true});await el.scrollIntoViewIfNeeded();const b=await el.boundingBox();const t=await page.locator(`[data-lane="${lane}"]`).getAttribute("transform");const xy=t!.match(/[\d.]+/g)!.map(Number);await page.mouse.click(b!.x+xy[0]/1000*b!.width,b!.y+xy[1]/600*b!.height);}
 test.beforeEach(async({context,request})=>{test.skip(process.env.GAME_TEST_FIXTURE!=="1","Isolated fixtures");await request.post(base+"/__reset_world",{headers});await context.addCookies([{name:"sb-127-auth-token",value:cookie,domain:"localhost",path:"/"}]);});
 
+test("lightweight 3D room opens across the viewport and returns from Menu",async({page,request})=>{
+ test.setTimeout(60000);
+ await equip(request,3);
+ await page.addInitScript(()=>{
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,kind:string,options?:WebGLContextAttributes){
+   if(kind==="webgl2"&&options?.failIfMajorPerformanceCaveat)return null;
+   return Reflect.apply(original,this,[kind,options]);
+  } as typeof original;
+ });
+ await page.goto("/shooting-range");
+ const canvas=page.locator('.range-lane canvas[data-quality="lite"][data-ready]');
+ await expect(canvas).toBeVisible({timeout:35000});
+ await expect(page.locator(".range-loading")).toBeHidden();
+ const size=page.viewportSize()!;
+ await expect.poll(()=>canvas.boundingBox()).toEqual({x:0,y:0,...size});
+ await page.getByRole("button",{name:/Menu/,exact:false}).filter({hasText:"Menu"}).last().click();
+ await page.getByRole("button",{name:"Return to range"}).click();
+ await page.getByRole("button",{name:/Start session/}).click();
+ await expect(page.locator(".range-lane.in-session")).toBeVisible();
+});
+
+test.describe("2D fallback",()=>{
+ test.beforeEach(async({page})=>{
+  // These tests use SVG target coordinates and assert the fallback HUD.
+  await page.addInitScript(()=>{
+   const original=HTMLCanvasElement.prototype.getContext;
+   HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,kind:string,...args:unknown[]){
+    return kind==="webgl2"?null:Reflect.apply(original,this,[kind,...args]);
+   } as typeof original;
+  });
+ });
+
 test("range shares game HUD, requires equipment and is reachable from dashboard",async({page})=>{
  await page.goto("/dashboard");await page.locator(".command-quick").getByRole("link",{name:/Shooting Range/i}).click();await expect(page).toHaveURL(/shooting-range/);
  await expect(page.getByRole("navigation",{name:"Game navigation"})).toBeVisible();await expect(page.getByRole("link",{name:/Prepare your loadout/})).toBeVisible();await expect(page.locator(".range-loadout")).toContainText("No weapon equipped");await expect(page.locator(".range-best:not(.range-advanced-average) strong")).toHaveText("0");
@@ -167,4 +200,6 @@ test("bullseye precision drives live accuracy, saved Advanced averages and score
  await page.getByRole('button',{name:'End session',exact:true}).click();await expect(page.locator('.range-session-result')).toContainText('+0 XP');d=await rpc(request,'range_state');expect(d.advanced_stats.average_accuracy).toBeGreaterThan(60);expect(d.advanced_stats.average_accuracy).toBeLessThan(65);await expect(page.locator('.range-advanced-average strong')).toHaveText(display(d.advanced_stats.average_accuracy));
  await page.locator('.range-advanced-record').scrollIntoViewIfNeeded();await capture(page,'range-advanced-accuracy');
  expect(d.advanced_stats.sessions).toBe(2);expect(d.advanced_stats.shots).toBe(4);expect(d.advanced_stats.xp_earned).toBe(earned);
+});
+
 });

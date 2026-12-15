@@ -1,16 +1,39 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import type {Store} from "@/lib/inventory";
+import {RoomInventory} from "./room-inventory";
+import type {InventoryState,Store} from "@/lib/inventory";
 import "./warehouse-room.css";
 import {createClient} from "@/lib/supabase/client";
 import {useRouter} from "next/navigation";
 import dynamic from "next/dynamic";
 import type {PotControls,PotHint} from "./garden-scene";
-const RoomPanel=dynamic(()=>import("./warehouse-panel"));
+const RoomPanel=dynamic(()=>import("./warehouse-panel"),{loading:()=> <div role="status" className="wh-opening">Opening…</div>});
+import {GameIcon} from "./game-icon";
 import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
-export function WarehouseRoom({store}:{store:Store}){
+import {RoomEditor} from "./room-editor";
+import {original,readLayout,type PlacementControl,type RoomLayout} from "@/lib/room-layout";
+export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryState}){
+ const player=initial.player_id;
+ const [bag,setBag]=useState(initial),[stale,setStale]=useState(false);
+ const request=useRef(0);
+ async function refreshBag(){
+  const id=++request.current;
+  try{
+   const r=await createClient().rpc("inventory_state",{p_offset:0});
+   if(id!==request.current)return;
+   if(r.error||!r.data)throw Error();
+   setBag(r.data);setStale(false);
+  }catch{if(id===request.current)setStale(true)}
+ }
+ const layoutKey="blackwater.room.v1."+player+"."+store.id;
+ const [plan,setPlan]=useState<RoomLayout|null>(null);
+ const live=useRef(original),resume=useRef(false);
+ const [status,setStatus]=useState("Aim at the floor");
+ const control=useRef<PlacementControl>({target:null,rotation:0,status:setStatus});
+ const [moving,setMoving]=useState("");
+ useEffect(()=>{live.current=readLayout(layoutKey);setPlan(live.current)},[layoutKey]);
  const [used,setUsed]=useState(store.used);
  useEffect(()=>setUsed(store.used),[store.id,store.used]);
  const [menu,setMenu]=useState(false);
@@ -21,11 +44,58 @@ export function WarehouseRoom({store}:{store:Store}){
  const pots=useRef<PotControls|null>(null);
  const [pot,setPot]=useState<PotHint>({label:"",placing:false,target:false,free:false});
  const [near,setNear]=useState("");
+ const roomName=garage?"Garage":"Warehouse";
+ const prompt=near==="Storage"?["inventory","Open Storage",used+" / "+store.capacity+" units"]:
+  near==="Exit"?["arrow","Exit "+roomName.toLowerCase(),"Back to properties"]:
+  near==="Install station"?["tools","Install station","Crafting unavailable"]:
+  ["tools","Craft items","Crafting station"];
  const pose=useRef({x:0,z:garage?2.73:8.55,yaw:0,pitch:0});
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
  const keys=useRef(new Set<string>());
+ function resumeLook(){
+  const canvas=ref.current;
+  if(!canvas)return;
+  canvas.focus({preventScroll:true});
+  if(document.pointerLockElement||!canvas.requestPointerLock)return;
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* A canvas click can retry after a browser lock restriction. */}
+ }
+ function closePanel(){
+  if(panel!=="Inventory")void refreshBag();
+  setPanel("");
+  if(resume.current)resumeLook();
+  else ref.current?.focus({preventScroll:true});
+  resume.current=false;
+  if(panel==="Craft items")router.refresh();
+ }
+ function placementAction(key:string){
+  const c=control.current;
+  if(key==="KeyR"||key==="KeyM"){
+   c.rotation=key==="KeyM"?0:(c.rotation+1)%4;
+   c.target=null;
+   if(key==="KeyM")setMoving(moving==="rack"?"bench":"rack");
+   return;
+  }
+  if(key!=="Escape"){
+   const target=c.target;
+   if(!target||target.piece!==moving||target.reason)return;
+   const next={...live.current,placed:{...live.current.placed,[target.piece]:target.spot}};
+   try{localStorage.setItem(layoutKey,JSON.stringify(next))}
+   catch{setStatus("Couldn’t save layout");return}
+   live.current=next;
+  }
+  keys.current.clear();c.target=null;setMoving("");ref.current?.focus({preventScroll:true});
+ }
+ function move(){
+  control.current.target=null;control.current.rotation=0;setStatus("Aim at the floor");
+  const canvas=ref.current;
+  if(canvas&&!document.pointerLockElement&&matchMedia("(pointer:fine)").matches){
+   try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* Touch controls remain available. */}
+  }
+  keys.current.clear();setMenu(false);setMoving(near==="Storage"?"rack":"bench");
+ }
  function useObject(name:string){
+  resume.current=!!ref.current&&document.pointerLockElement===ref.current;
   setMenu(false);
   keys.current.clear();
   if(ref.current&&document.pointerLockElement===ref.current)document.exitPointerLock();
@@ -36,29 +106,34 @@ export function WarehouseRoom({store}:{store:Store}){
  useEffect(()=>{
   const sync=()=>{const active=document.pointerLockElement===ref.current;setLocked(active);if(active)setMenu(false);};
   const action=(e:KeyboardEvent)=>{
+   if(moving)return;
    if(e.key==="Escape")setMenu(false);
-   if(!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
+   if(!e.defaultPrevented&&progress===1&&!failed&&!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
     (e.code==="KeyP"||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
     e.preventDefault();pots.current?.command(e.code);return;
    }
-   if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
+   if(!pot.placing&&e.code==="KeyM"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!panel&&progress===1&&!failed&&!document.querySelector("dialog[open]")){
+    e.preventDefault();move();return;
+   }
+   if(e.defaultPrevented||menu||progress<1||failed||e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
    e.preventDefault();useObject(near);
   };
   document.addEventListener("pointerlockchange",sync);window.addEventListener("keydown",action);
   return ()=>{document.removeEventListener("pointerlockchange",sync);window.removeEventListener("keydown",action);};
- },[near,panel,pot,menu]);
+ },[near,pot,panel,menu,progress,failed,moving]);
  useEffect(()=>{
+  if(!plan)return;
   let disposed=false,stop:(()=>void)|undefined;
   const input=keys.current;
   const report=(value:number)=>{if(!disposed)setProgress(value);};
-  setProgress(0);setFailed(false);
+  setNear("");setProgress(0);setFailed(false);
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
-   const building=await loadInterior(store,report);
+   const building=await loadInterior(store,report,live.current);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,pots,setPot);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,live,control.current,pots,setPot);
   }).catch(()=>{if(!disposed)setFailed(true);});
   return ()=>{disposed=true;stop?.();input.clear();};
- },[store.id,store.building_type,store.station_space]);
+ },[store.id,store.building_type,store.station_space,plan]);
  useEffect(()=>{
   const check=()=>{
    if(store.lease&&Date.parse(store.lease.ends_at)<=Date.now())location.replace("/warehouses");
@@ -68,10 +143,21 @@ export function WarehouseRoom({store}:{store:Store}){
   window.addEventListener("pageshow",restore);
   return ()=>{clearInterval(timer);window.removeEventListener("pageshow",restore);};
  },[store.lease?.ends_at]);
- const craft="/crafting?building="+store.id;
+
  return <><main className={"wh-room"+(garage?" wh-garage":"")}>
-  <canvas tabIndex={0} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
-  <button className="wh-toggle" hidden={locked} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();setMenu(!menu);}}>
+  <canvas onContextMenu={e=>e.preventDefault()} data-moving={moving||undefined} tabIndex={0} onPointerDownCapture={e=>{
+    if(moving&&e.pointerType==="mouse"&&document.pointerLockElement===e.currentTarget){
+     e.stopPropagation();e.preventDefault();
+     if(e.button===0)placementAction("Enter");
+     if(e.button===2)placementAction("Escape");
+     return;
+    }
+    if(e.button===0&&document.pointerLockElement===e.currentTarget&&(pot.label||pot.placing||pot.target)&&!moving&&!panel&&!menu&&progress===1){e.stopPropagation();pots.current?.command("KeyE");return;}
+    if(e.button===0&&document.pointerLockElement===e.currentTarget&&near&&!moving&&!panel&&!menu&&progress===1){
+     e.stopPropagation();useObject(near);
+    }
+   }} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Press E or tap the nearby action. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
+  <button className="wh-toggle" hidden={locked||!!moving} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();keys.current.clear();setMenu(!menu);}}>
    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
   </button>
   <div id="wh-actions" data-open={menu}>
@@ -93,7 +179,7 @@ export function WarehouseRoom({store}:{store:Store}){
    <a href="/warehouses">Back to properties</a>
   </section>}
   {failed&&<p role="alert">Couldn’t open this room. <button onClick={()=>location.reload()}>Retry</button></p>}
-  {!menu&&!panel&&progress>=1&&<>
+  {!moving&&!menu&&!panel&&progress>=1&&<>
    {pot.label&&<button className="wh-use" onClick={()=>pots.current?.command("KeyE")}><kbd>E</kbd>{pot.label}</button>}
    {(!locked||pot.placing||pot.target)&&<div className="wh-pots">
     {pot.placing?<button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button>:<>
@@ -103,12 +189,18 @@ export function WarehouseRoom({store}:{store:Store}){
     </>}
    </div>}
   </>}
-  {near&&!pot.label&&!pot.target&&!pot.placing&&!menu&&!panel&&<button className="wh-use" onClick={()=>useObject(near)}><kbd>E</kbd> {near}</button>}
-  {locked&&<span className="wh-reticle" aria-hidden="true"/>}
+  {!pot.label&&!pot.target&&!pot.placing&&near&&!moving&&!menu&&!panel&&progress===1&&!failed&&<button className="wh-use" key={near} aria-keyshortcuts="E" onClick={()=>useObject(near)}>
+   <kbd aria-hidden="true">E</kbd><GameIcon name={prompt[0]} size={23}/>
+   <span><strong>{prompt[1]}</strong><small>{prompt[2]}</small></span>
+   <span className="wh-tap" aria-hidden="true">Tap</span>
+  </button>}
+  {!pot.label&&!pot.target&&!pot.placing&&near&&near!=="Exit"&&!moving&&!menu&&!panel&&progress===1&&<button className="wh-grab" onClick={()=>move()}><kbd>M</kbd>Move {near==="Storage"?"storage":"station"}</button>}
+  {(locked||moving)&&<span className="wh-reticle" aria-hidden="true"/>}
   <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
-
+   {store.station_space?<button className="wh-craft-button" onClick={()=>useObject("Craft items")}>Craft items</button>:<StationInstall store={{...store,used}}/>}
+   <button disabled={progress<1||pot.placing} onClick={()=>move()}>Arrange room</button>
    {progress>=1&&<>
     <button onClick={()=>{setMenu(false);pots.current?.command("scissors");}}>Buy scissors · $50</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("white-bag");}}>Buy 10 white bags · $10</button>
@@ -116,10 +208,12 @@ export function WarehouseRoom({store}:{store:Store}){
     <button onClick={()=>{setMenu(false);pots.current?.command("pack");}}>Pack 8 sealed packets</button>
     <button onClick={()=>{setMenu(false);pots.current?.command("unpack");}}>Unpack large bag</button>
    </>}
-   {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={{...store,used}}/>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
- </main>{panel&&<RoomPanel garage={garage} building={store.id} name={panel} onUsage={setUsed} close={()=>{setPanel("");if(panel==="Workbench")router.refresh();ref.current?.focus({preventScroll:true});}}/>}</>;
+  {moving&&<RoomEditor storage={moving==="rack"} status={status} act={placementAction}/>}
+ </main>
+ <RoomInventory data={bag} stale={stale} open={panel==="Inventory"} hidden={pot.placing||!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
+ {panel&&panel!=="Inventory"&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 
 function StationInstall({store}:{store:Store}){
@@ -156,7 +250,7 @@ function StationInstall({store}:{store:Store}){
   }catch{setError("Connection interrupted. Retry to check the same installation safely.");}
   finally{lock.current=false;setBusy(false);}
  }
- return <><button className="wh-install" onClick={open} title="Install crafting station">Workbench</button>
+ return <><button className="wh-install" onClick={open} title="Install crafting station">Install station</button>
   <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} aria-label="Crafting station">
    <small>Workshop · {store.code}</small><h2>Crafting station</h2>
    {quote&&<div>Install a workbench along the right wall for {money(quote.cost)}. It reserves {quote.space} storage units.

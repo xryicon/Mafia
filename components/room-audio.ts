@@ -53,6 +53,26 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
    for (const clip of clips) if (clip.paused) void clip.play().catch(()=>{});
   } catch { pause(); }
  }
+ // A short padded thud with a lighter contact sound.
+ function placed(){
+  const ctx=context;
+  if(muted||document.hidden||!ctx||ctx.state!=="running")return;
+  const now=ctx.currentTime;
+  const body=ctx.createOscillator(),level=ctx.createGain();
+  body.frequency.setValueAtTime(175,now);
+  body.frequency.exponentialRampToValueAtTime(74,now+.07);
+  level.gain.setValueAtTime(0,now);
+  level.gain.linearRampToValueAtTime(.085,now+.004);
+  level.gain.exponentialRampToValueAtTime(.0001,now+.13);
+  body.connect(level).connect(ctx.destination);
+  body.start(now);body.stop(now+.14);
+  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.055),ctx.sampleRate);
+  const samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*Math.exp(-6*i/samples.length)*.13;
+  const tap=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+  tap.buffer=buffer;filter.type="bandpass";filter.frequency.value=1550;filter.Q.value=.75;
+  tap.connect(filter).connect(ctx.destination);tap.start(now);
+ }
  function label() {
   control.textContent = muted ? "Sound off" : "Sound on";
   control.setAttribute("aria-pressed", String(!muted));
@@ -67,7 +87,8 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  const gesture = (e: Event) => { if (e.target !== control) resume(); };
  label();
  control.addEventListener("click", toggle);
- room.addEventListener("pointerdown", gesture);
+ window.addEventListener("pointerdown", gesture);
+ window.addEventListener("blackwater:placed",placed);
  window.addEventListener("keydown", gesture);
  window.addEventListener("blur", pause);
  window.addEventListener("focus", resume);
@@ -77,7 +98,8 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
   update: (active: boolean,rate=1) => move(active && !muted && !document.hidden,rate),
   dispose() {
    control.removeEventListener("click", toggle);
-   room.removeEventListener("pointerdown", gesture);
+   window.removeEventListener("pointerdown", gesture);
+   window.removeEventListener("blackwater:placed",placed);
    window.removeEventListener("keydown", gesture);
    window.removeEventListener("blur", pause);
    window.removeEventListener("focus", resume);
