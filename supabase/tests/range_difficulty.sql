@@ -22,7 +22,7 @@ begin
  -- Three separate target hits at outer, middle and centre positions use the real action.
  for i in 0..2 loop
   elapsed:=floor(extract(epoch from(clock_timestamp()-v.started_at))*1000)::int;
-  r:=public.range_action('fire',jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'session_id',v.id,'elapsed_ms',elapsed,'x',20+30*i+case i when 0 then 3.6 when 1 then 2 else 0 end,'y',45,'points',999999));
+  r:=public.range_action('fire',jsonb_build_object('season_id',s,'request_id',gen_random_uuid(),'session_id',v.id,'elapsed_ms',elapsed,'x',20+30*i+(v.config->>'radius_x')::numeric * case i when 0 then .9 when 1 then .5 else 0 end,'y',45,'points',999999));
   perform pg_temp.range_check(not r?'error','Scoring shot: '||r::text);points:=array_append(points,(r->>'points')::int);perform pg_sleep(.22);
  end loop;
  perform pg_temp.range_check(points=array[55,75,100],'Closer shots must earn 55, 75, 100: '||points::text);
