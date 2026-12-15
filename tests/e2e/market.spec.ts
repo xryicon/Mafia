@@ -91,3 +91,32 @@ test('fixed-price market lists ten offers and resets pagination with filters',as
  await page.goto('/market');await expect(page.locator('.market-lot')).toHaveCount(10);const pages=page.getByRole('navigation',{name:'Fixed-price offers pages'});await pages.getByRole('button',{name:'Next',exact:true}).click();await expect(page.locator('.market-lot')).toHaveCount(2);await page.getByRole('textbox',{name:'Search goods or seller'}).fill('Silk');await expect(page.locator('.market-lot')).toHaveCount(10);
  await page.setViewportSize({width:390,height:844});await page.goto('/market?view=orders');await expect(page.locator('.local-market-order')).toHaveCount(10);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.locator('.district-order-book').screenshot({path:'test-results/buy-orders-mobile.png'});
 });
+
+test("commodity disclosure and five auctions per page",async({page})=>{
+ await page.route("**/rest/v1/rpc/market_state",async route=>{
+  const response=await route.fetch(),data=await response.json();
+  data.auctions=Array.from({length:11},(_,i)=>({...data.auctions[0],id:"preview-"+i,has_bid:true}));
+  await route.fulfill({response,json:data});
+ });
+ await page.goto("/market");
+ await expect(page.getByText("From your warehouses",{exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Refresh market"}).click();
+ const pages=page.getByRole("navigation",{name:"Auctions pages"}),lots=page.locator(".market-auction");
+ for(const section of ["Trading floor","Auctions","My listings"]){
+  await page.getByRole("navigation",{name:"Market sections"}).getByRole("button",{name:section,exact:true}).click();
+  await expect(lots).toHaveCount(5);
+  await pages.getByText("Next").click();await expect(lots.first()).toHaveAttribute("data-auction","preview-5");
+  await pages.getByText("Next").click();await expect(lots).toHaveCount(1);
+  await pages.getByText("Previous").click();await expect(lots).toHaveCount(5);
+ }
+ const panel=page.locator(".market-commodities"),toggle=panel.locator("summary");
+ for(const width of [1600,1024,390]){
+  await page.setViewportSize({width,height:900});
+  await expect(panel.getByText("All commodities")).toBeHidden();
+  await toggle.click();await panel.getByRole("button",{name:/Silk bolts/}).click();
+  await toggle.click();await expect(toggle).toContainText("Silk bolts");
+  await expect(pages).toContainText("Page 1 of 3");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await toggle.click();await panel.getByRole("button",{name:/All commodities/}).click();await toggle.click();
+ }
+});

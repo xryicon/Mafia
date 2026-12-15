@@ -68,6 +68,8 @@ test("Owner grants reach the stash and both market sale formats, with matching a
  for(const item of ["pistol_blueprint","bullet_blueprint"]){
   await ticket.getByLabel("Commodity").selectOption(item);await ticket.getByRole("button",{name:"Auction",exact:true}).click();await ticket.getByLabel("Quantity",{exact:true}).fill("1");await ticket.getByRole("button",{name:"Start auction",exact:true}).click();await expect(page.locator(".market-notice")).toContainText("Auction opened");
   // The inventory filter follows the deep link; select this commodity to view its auction.
+  const filters=page.locator(".market-commodities");
+  if(!await filters.evaluate(el=>el.hasAttribute("open")))await filters.locator("summary").click();
   await page.locator(".market-commodities").getByRole("button").filter({hasText:item==="pistol_blueprint"?"Homemade pistol blueprint":"Homemade bullet blueprint"}).click();
   await page.getByRole("button",{name:"Withdraw auction",exact:true}).click();await expect(ticket.locator(".market-stock-note")).toContainText("1 units available");
  }
