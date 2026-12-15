@@ -196,13 +196,13 @@ function makeBoard(kit:T.Object3D){
 export type Pose = {view:{id:number;lane:number};report:Report|null;boards:BoardPose[];bull:number;active:boolean;x:number;y:number;long:boolean;reload:number;shotAge:number};
 
 export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal:AbortSignal){
- // Software rendering can stall input for an entire timed round.
- const context=canvas.getContext("webgl2",{
-  alpha:true,antialias:true,powerPreference:"low-power",failIfMajorPerformanceCaveat:true
- });
- if(!context){canvas.hidden=true;return;}
+ // Prefer acceleration but give slower devices a smaller render budget.
+ const preferred=canvas.getContext("webgl2",{alpha:true,antialias:true,failIfMajorPerformanceCaveat:true});
+ const context=preferred??canvas.getContext("webgl2",{alpha:true,antialias:false});
+ if(!context)throw new Error("WebGL 2 unavailable");
  const info=context.getExtension("WEBGL_debug_renderer_info");
- if(info&&/swiftshader|llvmpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL))){canvas.hidden=true;return;}
+ const lite=!preferred||!!(info&&/swiftshader|llvmpipe|software rasterizer/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+ canvas.dataset.quality=lite?"lite":"full";
  const loader=new GLTFLoader();
  const [{scene:model,animations},{scene:hall},{scene:gallery}]=await Promise.all([
   loader.loadAsync("/art/range-props.glb"),loader.loadAsync("/art/range-interior.glb"),loader.loadAsync("/art/range-gallery.glb")
@@ -435,7 +435,7 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
  skylight.shadow.bias=-.0002;
  room.add(skylight,skylight.target);
  hall.traverse(o=>{if(o instanceof T.Mesh)o.receiveShadow=true;});
- renderer.shadowMap.enabled=true;
+ renderer.shadowMap.enabled=!lite;
  renderer.shadowMap.type=T.PCFShadowMap;
  const hazeGeometry=new T.CylinderGeometry(.28,1.68,4.1,28,1,true);
  const hazeMaterial=new T.ShaderMaterial({
@@ -474,7 +474,7 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
  const draw=(time:number)=>{
   if(!visible||document.hidden)return;
   frame=requestAnimationFrame(draw);
-  if(time-last<1000/60-1)return;
+  if(time-last<1000/(lite?24:60)-1)return;
   const dt=Math.min(.06,(time-last)/1000);
   const ease=reduced.matches?1:1-Math.exp(-(time-last)/43);
   last=time;
@@ -540,14 +540,14 @@ export async function mountRange(canvas:HTMLCanvasElement, pose:()=>Pose, signal
   if(p.active)renderer.render(scene,camera);
   if(!canvas.dataset.ready){canvas.dataset.ready="true";canvas.parentElement?.setAttribute("data-gallery","true");canvas.dispatchEvent(new Event("gallery-ready"));}
  };
- const fallback=()=>{canvas.hidden=true;delete canvas.dataset.ready;canvas.parentElement?.removeAttribute("data-gallery");visible=false;observer.disconnect();cancelAnimationFrame(frame);};
+ const fallback=()=>{canvas.dataset.failure="lost";canvas.hidden=true;delete canvas.dataset.ready;canvas.parentElement?.removeAttribute("data-gallery");visible=false;observer.disconnect();cancelAnimationFrame(frame);};
  canvas.addEventListener("webglcontextlost",fallback,{signal});
  const sync=()=>{cancelAnimationFrame(frame);if(visible&&!document.hidden)frame=requestAnimationFrame(draw);};
  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
  const size=new ResizeObserver(()=>{
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
-  const scale=Math.min(devicePixelRatio,2160/w,1350/h);
+  const scale=Math.min(devicePixelRatio,(lite?840:2160)/w,(lite?540:1350)/h);
   renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);
   hallCamera.aspect=w/h;hallCamera.updateProjectionMatrix();camera.aspect=w/h;camera.updateProjectionMatrix();previous="";
  });
