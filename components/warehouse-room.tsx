@@ -38,7 +38,7 @@ export function WarehouseRoom({store}:{store:Store}){
   const action=(e:KeyboardEvent)=>{
    if(e.key==="Escape")setMenu(false);
    if(!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
-    (e.code==="KeyP"||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target))){
+    (e.code==="KeyP"||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
     e.preventDefault();pots.current?.command(e.code);return;
    }
    if(e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
@@ -109,6 +109,10 @@ export function WarehouseRoom({store}:{store:Store}){
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
 
+   {progress>=1&&<>
+    <button onClick={()=>{setMenu(false);pots.current?.command("scissors");}}>Buy scissors · $50</button>
+    <button onClick={()=>{setMenu(false);pots.current?.command("white-bag");}}>Buy 10 white bags · $10</button>
+   </>}
    {store.station_space?<a href={craft}>Workbench</a>:<StationInstall store={{...store,used}}/>}
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>

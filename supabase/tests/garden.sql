@@ -3,7 +3,7 @@ create function pg_temp.check_stacking(ok boolean,msg text) returns void languag
 select set_config('game.reason','CI equipment conservation and ammunition quantities',true);
 update public.game_settings set value=100000 where key='inventory_weight_limit_grams';
 do $$
-declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();s uuid:=game_private.current_season();q jsonb;r jsonb;first jsonb;g uuid;old_gear uuid;bid uuid;plot uuid;grams bigint;i int;failed boolean;
+declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();s uuid:=game_private.current_season();q jsonb;r jsonb;first jsonb;g uuid;old_gear uuid;bid uuid;plot uuid;total int;grams bigint;i int;failed boolean;
 begin
  insert into auth.users(id) values(u),(other);
  perform set_config('request.jwt.claim.sub',u::text,true);perform public.game_state();
@@ -22,21 +22,51 @@ begin
    r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'move',45,105);
    if (public.property_garden(bid)#>>'{slots,0,x}')::int is distinct from 45 then raise exception 'position';end if;
   end if;
-  if i in (4,5) then
+  if i=3 then
+   total:=(r#>>'{slots,0,buds}')::int;
+   if total not between 4 and 8 then raise exception 'bud range';end if;
+   update game_private.garden_slots set ready_at=now()-interval '21 minutes' where building_id=bid and slot=1;
+   if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'water')?'error' then raise exception 'ignored wilt';end if;
+   r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'revive');
+   if r?'error' then raise exception 'revival failed';end if;
+  end if;
+  if i=5 then
+   update game_private.garden_slots set ready_at=now() where building_id=bid;
+   if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'missing scissors';end if;
+   r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'scissors');
+   if r?'error' then raise exception 'scissors %',r;end if;
+  end if;
+  if i=4 then
    if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,case when i=4 then 'water' else 'harvest' end)?'error' then raise exception 'early action';end if;
    update game_private.garden_slots set ready_at=now() where building_id=bid;
   end if;
  end loop;
  if not public.property_garden(bid,1,(q#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'duplicate';end if;
  if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,0)?'error' then raise exception 'already picked';end if;
- for i in reverse 7..1 loop
+ if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,total)?'error' then raise exception 'extra bud';end if;
+ for i in reverse (total-1)..1 loop
   r:=public.property_garden(bid);
   if (r#>>'{slots,0,stage}')::int<>5 then raise exception 'plant lost';end if;
   r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'harvest',null,null,i);
   if r?'error' then raise exception 'pick % %',i,r;end if;
  end loop;
  if (r#>>'{slots,0,stage}')::int<>1 or (r#>>'{slots,0,picked}')::int<>0 then raise exception 'did not reset';end if;
- if (select quantity from public.game_inventory where player_id=u and good_id='blackwater-bud') is distinct from 8 then raise exception 'incorrect reward';end if;
+ if (select quantity from public.game_inventory where player_id=u and good_id='blackwater-bud') is distinct from total then raise exception 'incorrect reward';end if;
+ update game_private.garden_slots set stage=5,ready_at=now()-interval '31 minutes' where building_id=bid and slot=1;
+ if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'revive')?'error' then raise exception 'dead revival';end if;
+ r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'clear');
+ if (r#>>'{slots,0,stage}')::int is distinct from 1 then raise exception 'clear';end if;
+ q:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'hang');
+ if q?'error' or not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'rack %',q;end if;
+ update game_private.garden_racks set started=array[now()-interval '6 minutes'] where building_id=bid;
+ if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'missing white bag';end if;
+ q:=public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'white-bag');
+ r:=public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag');
+ if (select quantity from public.game_inventory where player_id=u and good_id='white-bag') is distinct from 9 then raise exception 'bag consumption';end if;
+ if (select quantity from public.game_inventory where player_id=u and good_id='scissors') is distinct from 1 then raise exception 'reusable scissors';end if;
+ if r?'error' or jsonb_array_length(r#>'{rack,started}')<>0 then raise exception 'bag failed %',r;end if;
+ if not public.property_garden(bid,0,(q#>>'{rack,token}')::uuid,'bag')?'error' then raise exception 'duplicate bag';end if;
+ if (select quantity from public.game_inventory where player_id=u and good_id='bagged-bud') is distinct from 1 then raise exception 'bag count';end if;
  perform set_config('request.jwt.claim.sub',other::text,true);perform public.game_state();
  if not public.property_garden(bid)?'error' then raise exception 'unauthorized';end if;
 end$$;

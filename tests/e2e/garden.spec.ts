@@ -9,22 +9,27 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.addInitScript(()=>{
    for(const key of ["drawElements","drawArrays","drawArraysInstanced","drawElementsInstanced"])Object.defineProperty(WebGL2RenderingContext.prototype,key,{value:()=>{}});
   });
-  const slots=Array.from({length:count},()=>({stage:0,picked:0,x:0,z:0,ready:new Date(),token:"test"}));
+  const buds=id===1?4:8;
+  const slots=Array.from({length:count},()=>({height:95,spread:110,buds,stage:0,picked:0,x:0,z:0,ready:new Date(),token:"test"}));
   await page.route("**/rpc/property_garden",r=>{
    const {p_action:a,p_slot:i,p_x:x,p_z:z,p_bud:bud}=r.request().postDataJSON();
-   if(a!=="read"){
+   if(a!=="read"&&i>0){
     const s=slots[i-1];
     if(a==="place"||a==="move"){s.x=x;s.z=z;}
     if(a==="harvest"){
      expect(s.picked&(1<<bud)).toBe(0);
      s.picked|=1<<bud;
-     if(s.picked===255){s.stage=1;s.picked=0;}
+     if(s.picked===(1<<buds)-1){s.stage=1;s.picked=0;}
     }else if(a!=="move")s.stage++;
    }
-   return r.fulfill({json:{now:new Date(),slots}});
+   return r.fulfill({json:{now:new Date(),slots,rack:{started:[],token:"rack"}}});
   });
   await page.setViewportSize(id===1?{width:1200,height:910}:{width:390,height:844});
   await page.goto("/warehouses?enter=cccccccc-6000-4000-8000-00000000000"+id);
+  await page.getByRole("button",{name:/Place pot/}).waitFor();
+  await page.getByRole("button",{name:"Room menu"}).click();
+  await page.getByRole("button",{name:/Buy scissors/}).click();
+  await expect(page.locator(".wh-use")).toContainText("Scissors added");
   await page.getByRole("button",{name:/Place pot/}).click();
   const use=page.locator(".wh-use");
   await expect(use).toContainText("Place here");
@@ -38,16 +43,16 @@ for(const [id,count] of [[1,6],[2,2]]){
    await expect(use).toContainText(name,{timeout:10000});
    await use.click();
   }
-  await expect(use).toContainText("8 left");
+  await expect(use).toContainText(buds+" left");
   const first=await use.textContent();
   await page.keyboard.press("b");
   await expect(use).not.toHaveText(first!);
   await use.click();
-  await expect(use).toContainText("7 left");
+  await expect(use).toContainText((buds-1)+" left");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.reload();
   await page.getByRole("button",{name:/Place pot/}).waitFor();
-  for(let n=7;n>0;n--){
+  for(let n=buds-1;n>0;n--){
    await expect(use).toContainText(n+" left");
    await use.click();
   }

@@ -1,21 +1,33 @@
 select pg_advisory_xact_lock(4704020);
 select set_config('game.reason','Property gardens',true);
 insert into public.game_goods(id,name,business_name,business_cost,batch_size,cycle_seconds,business_available,inventory_category,inventory_description,weight_grams,equipment_slots)
- values('blackwater-bud','Blackwater bud','Property garden',1,1,60,false,'commodities','Cannabis harvested from a Blackwater property. Store or trade it on the market.',100,'{}');
-insert into public.game_season_valuations(season_id,good_id,unit_value) select id,'blackwater-bud',0 from public.game_seasons on conflict do nothing;
+ values('scissors','Scissors','Property supplies',1,1,60,false,'tools','Reusable scissors. Carry these when collecting buds.',180,'{}'),
+ ('white-bag','Small white bag','Property supplies',1,1,60,false,'materials','An empty white pouch. One is used for each dried bud you pack.',5,'{}'),
+ ('blackwater-bud','Blackwater bud','Property garden',1,1,60,false,'commodities','Cannabis harvested from a Blackwater property. Store or trade it on the market.',100,'{}'),
+ ('bagged-bud','Bagged Blackwater bud','Property garden',1,1,60,false,'commodities','Dried and packed in white paper.',100,'{}');
+insert into public.game_season_valuations(season_id,good_id,unit_value) select s.id,g.id,0 from public.game_seasons s cross join public.game_goods g where g.id in ('blackwater-bud','bagged-bud','scissors','white-bag') on conflict do nothing;
 create table game_private.garden_slots(
  season_id uuid references public.game_seasons, player_id uuid references public.game_players,
  building_id uuid references public.game_district_buildings, slot int check(slot between 1 and 6),
+ height_pct int not null default 100,spread_pct int not null default 100,
+ buds int not null default 8 check(buds between 4 and 8),
  x integer,z integer,picked int not null default 0 check(picked between 0 and 254),
  stage int not null default 0 check(stage between 0 and 5),token uuid not null default gen_random_uuid(),
  ready_at timestamptz not null default now(),primary key(season_id,player_id,building_id,slot));
 alter table game_private.garden_slots enable row level security;
 revoke all on game_private.garden_slots from public,anon,authenticated;
 
+create table game_private.garden_racks(
+ season_id uuid references public.game_seasons,player_id uuid references public.game_players,
+ building_id uuid references public.game_district_buildings,token uuid not null default gen_random_uuid(),
+ started timestamptz[] not null default '{}',primary key(season_id,player_id,building_id));
+alter table game_private.garden_racks enable row level security;
+revoke all on game_private.garden_racks from public,anon,authenticated;
+
 create function public.property_garden(p_building uuid,p_slot int default 0,p_token uuid default null,p_action text default 'read',p_x int default null,p_z int default null,p_bud int default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
- u uuid:=auth.uid();s uuid; building jsonb; n int; g game_private.garden_slots; loc jsonb;
+ u uuid:=auth.uid();s uuid; building jsonb; n int; g game_private.garden_slots; loc jsonb;rack game_private.garden_racks;
 begin
  perform game_private.require_active();
  perform pg_advisory_xact_lock(4704020);
@@ -27,13 +39,41 @@ begin
  n:=case when building->>'building_type'='garage' then 2 else 6 end;
  insert into game_private.garden_slots(season_id,player_id,building_id,slot)
  select s,u,p_building,i from generate_series(1,n) i on conflict do nothing;
+ insert into game_private.garden_racks(season_id,player_id,building_id) values(s,u,p_building) on conflict do nothing;
+ select * into rack from game_private.garden_racks where season_id=s and player_id=u and building_id=p_building for update;
  if p_action is distinct from 'read' then
   if not game_private.rate('garden',45) then raise exception 'Wait a moment before trying again.';end if;
   loc:=game_private.travel_state();
   if (loc->>'jailed')::boolean or loc->'journey'<>'null'::jsonb then raise exception 'Unavailable while travelling or jailed.';end if;
+  if p_action in ('hang','bag','scissors','white-bag') then
+   if p_token is distinct from rack.token then raise exception 'Refresh the drying rack.';end if;
+   perform set_config('game.reason','Drying rack '||p_action,true);
+   perform set_config('game.inventory_request',rack.token::text,true);
+   if p_action in ('scissors','white-bag') then
+    perform game_private.district_wallet(u,case when p_action='scissors' then -50 else -10 end,'Property supplies');
+    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,p_action,case when p_action='scissors' then 1 else 10 end)
+     on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
+   elsif p_action='hang' then
+    if cardinality(rack.started)>=8 then raise exception 'Rack full.';end if;
+    update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='blackwater-bud' and quantity>0;
+    if not found then raise exception 'Carry a Blackwater bud first.';end if;
+    rack.started:=array_append(rack.started,clock_timestamp());
+   else
+    if rack.started[1] is null or rack.started[1]+interval '5 minutes'>clock_timestamp() then raise exception 'Still drying.';end if;
+    update public.game_inventory set quantity=quantity-1 where season_id=s and player_id=u and good_id='white-bag' and quantity>0;
+    if not found then raise exception 'Carry an empty white bag first.';end if;
+    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'bagged-bud',1)
+     on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+1;
+    rack.started:=rack.started[2:8];
+   end if;
+   perform game_private.inventory_sync(s,u);
+   update game_private.garden_racks set started=rack.started,token=gen_random_uuid()
+    where season_id=s and player_id=u and building_id=p_building returning * into rack;
+  else
   select * into g from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot=p_slot and slot<=n for update;
   if not found or p_token is distinct from g.token then raise exception 'Pot changed. Refresh to see the latest progress.';end if;
   if p_action in ('move','place') then
+   if n=2 and p_x< -88 and p_z>52 then raise exception 'Keep the rack clear.';end if;
    if (g.stage=0)<>(p_action='place') or p_x is null or p_z is null or
      not (case when n=2 then p_x between -145 and 90 and p_z between -165 and 215
       else p_x between -295 and 295 and p_z between -850 and 850 end)
@@ -42,25 +82,38 @@ begin
     then raise exception 'Leave more space between pots.';end if;
    update game_private.garden_slots set x=p_x,z=p_z,stage=greatest(1,g.stage),token=gen_random_uuid()
     where season_id=s and player_id=u and building_id=p_building and slot=p_slot;
+  elsif g.stage>=3 and clock_timestamp()>=g.ready_at+interval '30 minutes' then
+   if p_action<>'clear' or p_action is null then raise exception 'Clear the dead plant first.';end if;
+   update game_private.garden_slots set stage=1,picked=0,token=gen_random_uuid(),ready_at=clock_timestamp()
+    where season_id=s and player_id=u and building_id=p_building and slot=p_slot;
+  elsif g.stage>=3 and clock_timestamp()>=g.ready_at+interval '10 minutes' then
+   if p_action is distinct from 'revive' then raise exception 'Water this plant first.';end if;
+   update game_private.garden_slots set token=gen_random_uuid(),ready_at=clock_timestamp()
+    where season_id=s and player_id=u and building_id=p_building and slot=p_slot;
   else
   if p_action is distinct from (array['place','fill','plant','water','water','harvest'])[g.stage+1] or g.ready_at>clock_timestamp() then raise exception 'This pot is not ready for that action.';end if;
   perform set_config('game.reason','Garden '||p_action,true);
   if g.stage=1 then perform game_private.district_wallet(u,-25,'Garden supplies');end if;
   if g.stage=5 then
-   if p_bud is null or p_bud not between 0 and 7 or (g.picked & (1 << p_bud))<>0 then raise exception 'Select an unpicked bud.';end if;
+   if p_bud is null or p_bud not between 0 and (g.buds-1) or (g.picked & (1 << p_bud))<>0 then raise exception 'Select an unpicked bud.';end if;
+   if not exists(select from public.game_inventory where season_id=s and player_id=u and good_id='scissors' and quantity>0) then raise exception 'Carry scissors to pick buds.';end if;
    g.picked:=g.picked | (1 << p_bud);
    perform set_config('game.inventory_request',g.token::text,true);
    insert into public.game_inventory(season_id,player_id,good_id,quantity) values(s,u,'blackwater-bud',1)
    on conflict(season_id,player_id,good_id) do update set quantity=game_inventory.quantity+excluded.quantity;
    perform game_private.inventory_sync(s,u);
   end if;
-  update game_private.garden_slots set token=gen_random_uuid(),picked=case when g.picked=255 then 0 else g.picked end,
-   stage=case when g.picked=255 then 1 else least(5,g.stage+1) end,
+  update game_private.garden_slots set token=gen_random_uuid(),picked=case when g.picked=(1<<g.buds)-1 then 0 else g.picked end,
+   buds=case when g.stage=2 then 4+floor(random()*5)::int else g.buds end,
+   height_pct=case when g.stage=2 then 75+floor(random()*51)::int else g.height_pct end,
+   spread_pct=case when g.stage=2 then 78+floor(random()*36)::int else g.spread_pct end,
+   stage=case when g.picked=(1<<g.buds)-1 then 1 else least(5,g.stage+1) end,
    ready_at=clock_timestamp()+make_interval(secs=>case g.stage when 3 then 180 when 4 then 300 else 0 end)
    where season_id=s and player_id=u and building_id=p_building and slot=p_slot;
   end if;
+  end if;
  end if;
- return jsonb_build_object('now',clock_timestamp(),'slots',(select jsonb_agg(jsonb_build_object('picked',picked,'x',x,'z',z,'stage',stage,'token',token,'ready',ready_at) order by slot) from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot<=n));
+ return jsonb_build_object('now',clock_timestamp(),'rack',jsonb_build_object('token',rack.token,'started',rack.started),'slots',(select jsonb_agg(jsonb_build_object('buds',buds,'height',height_pct,'spread',spread_pct,'picked',picked,'x',x,'z',z,'stage',stage,'token',token,'ready',ready_at) order by slot) from game_private.garden_slots where season_id=s and player_id=u and building_id=p_building and slot<=n));
 exception when raise_exception then return jsonb_build_object('error',SQLERRM);
 end$$;
 revoke all on function public.property_garden(uuid,int,uuid,text,int,int,int) from public,anon;
