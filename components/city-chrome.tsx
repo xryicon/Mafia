@@ -60,8 +60,17 @@ export function CityChrome({children}:{children:React.ReactNode}){
   <div className="estate-player-tools"><div className="header-wallet" aria-label="Cash balance"><span className="wallet-label">CASH</span><strong className="header-cash">{data?money(data.player.cash):"—"}</strong></div>
 
   <Link className="command-header-bell" href="/telegrams" aria-label="Telegram notifications"><GameIcon name="bell" size={21}/>{!!summary?.unread&&<b aria-hidden="true">{summary.unread}</b>}</Link>
-  <details className="estate-account-menu" ref={account}><summary aria-label="Player menu"><PlayerAvatar className="don-portrait" src={data?.avatar_url} size={36}/><div><span className="estate-player-name">{data?.username||"Your account"} <i>⌄</i></span><span className="estate-player-numbers"><span className="header-power">Power <strong>{data?.player.power?.toLocaleString("en-US")??"—"}</strong></span><span className="header-rank" title="Rank">{data?.player.rank||"—"}</span></span></div></summary>
-   <div className="estate-dropdown"><p className="eyebrow">YOUR BLACKWATER</p><p className="account-identity">{data?.username||"Your account"}<small>Power {data?.player.power?.toLocaleString("en-US")??"—"} · {data?.player.rank||"—"}</small></p><Link href="/players">Players & power</Link><Link href="/seasons?view=rankings">Leaderboards</Link><Link href="/seasons">Seasons</Link><Link href="/support">Support</Link>{!!data?.permissions.length&&<Link className="owner-menu-link" href={data.permissions.includes("roles.manage")?"/owner":"/staff"}>{data.permissions.includes("roles.manage")?"Owner panel":"Staff panel"}</Link>}<Link href="/dashboard">City map & districts</Link><Link href="/skills">Skills</Link><Link href="/shooting-range">Shooting range</Link><Link href="/warehouses">Warehouses</Link><Link href="/ledger">Financial history</Link><Link href="/account">Account & security</Link><LogoutButton/></div>
+  <details className="estate-account-menu player-menu" ref={account}>
+   <summary aria-label="Player menu" title="Player menu">
+    <PlayerAvatar className="don-portrait" src={data?.avatar_url} size={36}/>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m3 6 5 5 5-5"/></svg>
+   </summary>
+   <div className="player-popover" onClick={e=>{if((e.target as Element).closest("a")&&account.current)account.current.open=false;}}>
+    <Link href="/seasons?view=rankings"><GameIcon name="trophy" size={19}/>Leaderboards</Link>
+    <Link href="/support"><GameIcon name="mail" size={19}/>Support</Link>
+    <Link href="/account"><GameIcon name="shield" size={19}/>Account &amp; security</Link>
+    <LogoutButton><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5"/></svg></LogoutButton>
+   </div>
   </details></div></header>
   {stale&&<div className="estate-connection" role="status">Connection paused. <button onClick={()=>void refresh()}>Refresh city status</button></div>}
   <main id="main">{custody?.jailed&&!prisonAllowsPath(path)?<p className="control-layout">Transferring you to Blackwater Island Prison…</p>:children}</main>

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export function LogoutButton() {
+export function LogoutButton({children}:{children?:React.ReactNode}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function logout() {
@@ -18,5 +18,5 @@ export function LogoutButton() {
       setBusy(false);
     }
   }
-  return <div><button className="button secondary" onClick={logout} disabled={busy}>{busy ? "Logging out…" : "Log out"}</button>{error && <p role="alert" className="notice error">{error}</p>}</div>;
+  return <div><button className="button secondary" onClick={logout} disabled={busy}>{children}{busy ? "Logging out…" : "Log out"}</button>{error && <p role="alert" className="notice error">{error}</p>}</div>;
 }

@@ -33,8 +33,7 @@ test("game navigation and inventory stay responsive",async({page,context,request
  await expect(nav.getByRole("link",{name:"Profile",exact:true})).toHaveCount(0);
  for(const link of await nav.getByRole("link").all())await expect(link.locator("svg")).toBeHidden();
  await expect(page.locator(".estate-header")).toHaveCSS("height","130px");
- await expect(page.locator(".header-power")).toHaveText("Power 1,247");
- await expect(page.locator(".header-rank")).toHaveText("Caporegime");
+ await expect(page.locator(".estate-header .header-power,.estate-header .header-rank,.estate-header .estate-player-name")).toHaveCount(0);
  await expect(page.locator(".estate-brand .brand-online")).toHaveText("2 online");
  await noOverflow(page);await capture(page,"clear-city-desktop");
  for(const path of ["/properties?good=steel"]){

@@ -40,8 +40,7 @@ test("market trading remains usable alongside the city dashboard",async({page,co
   await expect(nav.getByRole("link",{name,exact:true})).toHaveAttribute("aria-current","page");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
- await page.getByLabel("Player menu",{exact:true}).click();
- await page.getByRole("link",{name:"Financial history",exact:true}).click();
+ await page.goto("/ledger");
  await expect(page).toHaveURL(/\/ledger$/);
  await expect(page.getByRole("heading",{level:1})).toHaveText("Follow the money.");
  await page.getByLabel("Player menu",{exact:true}).click();

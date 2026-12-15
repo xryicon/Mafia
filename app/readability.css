@@ -395,3 +395,43 @@
 @media(max-width:1250px){.market-left .market-commodities>button{min-height:44px}.market-commodities[open]{max-height:340px;overflow:auto}}
 @media(max-width:950px){.market-workspace .market-masthead .market-live{display:none}}
 @media(max-width:360px){.market-workspace .market-masthead{flex-wrap:wrap}.market-workspace .market-sections button>svg{display:none}}
+
+/* Avatar menu */
+.command-city .estate-account-menu.player-menu{position:relative;flex:none}
+.command-city .estate-account-menu.player-menu>summary{
+ display:flex;align-items:center;justify-content:center;min-width:0;width:fit-content;
+ height:46px;gap:8px;padding:4px 9px 4px 4px;cursor:pointer;list-style:none;
+ color:#d5b77e;background:linear-gradient(115deg,#182729,#0a1519);border:1px solid #97774988
+}
+.player-menu>summary::-webkit-details-marker{display:none}
+.command-city .player-menu .don-portrait{display:block;width:36px;height:36px;object-fit:cover;object-position:center 25%;border:1px solid #c9a26566}
+.command-city .estate-account-menu.player-menu:is([open],:hover)>summary{border-color:#d7b275;color:#ffe1a8}
+.player-menu[open]>summary svg{transform:rotate(180deg)}
+.player-popover{
+ position:absolute;right:0;top:calc(100% + 9px);z-index:110;width:min(254px,calc(100vw - 24px));
+ padding:7px;max-height:calc(100dvh - 120px);overflow:auto;
+ background:linear-gradient(140deg,#172629,#0a1418 62%);border:1px solid #8b724a;
+ box-shadow:0 16px 38px #000a,inset 0 1px #ffdb981c
+}
+.command-city .player-popover :is(a,button.button){
+ display:flex;align-items:center;justify-content:flex-start;width:100%;gap:13px;
+ min-height:46px;margin:0;padding:10px 13px;background:transparent;border:0;
+ color:#f1e5cc;font:16px Georgia,serif;text-decoration:none;text-transform:none;
+ letter-spacing:normal;box-shadow:none;cursor:pointer
+}
+.player-popover svg{color:#d7b275;flex:none}
+.player-popover>div{border-top:1px solid #a68d5d55;margin-top:5px;padding-top:5px}
+.command-city .player-popover button.button,.player-popover button svg{color:#ecad98}
+.command-city .player-popover :is(a,button.button):is(:hover,:focus-visible){background:#ccb17c1c;box-shadow:inset 2px 0 #d9b677}
+.player-menu :is(summary,a,button):focus-visible{outline:2px solid #dfbe82;outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference){
+ .player-menu[open] .player-popover{animation:player-reveal .15s ease-out}
+ @keyframes player-reveal{from{opacity:0;transform:translateY(-5px)}}
+}
+@media(max-width:600px){
+ .command-city .estate-account-menu.player-menu>summary{height:44px;padding:3px 8px 3px 3px}
+ .command-city .estate-player-tools:has(.player-menu){display:grid;grid-template-columns:auto auto;gap:3px 7px;align-items:center;justify-items:end}
+ .command-city .estate-player-tools:has(.player-menu) .header-wallet{grid-column:1/-1}
+ .command-city .player-menu{grid-column:2}
+ .command-city .player-popover{position:fixed;top:96px;right:10px}
+}
