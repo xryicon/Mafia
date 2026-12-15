@@ -11,11 +11,13 @@ import {money} from "@/lib/game";
 import type {DistrictState} from "@/lib/districts";
 
 import {RoomEditor} from "./room-editor";
-import {readLayout,type RoomLayout} from "@/lib/room-layout";
+import {original,readLayout,type RoomLayout} from "@/lib/room-layout";
 export function WarehouseRoom({store,player}:{store:Store;player:string}){
  const layoutKey="blackwater.room.v1."+player+"."+store.id;
  const [plan,setPlan]=useState<RoomLayout|null>(null);
- useEffect(()=>setPlan(readLayout(layoutKey)),[layoutKey]);
+ const live=useRef(original),saved=useRef(original),resume=useRef(false);
+ const [moving,setMoving]=useState("");
+ useEffect(()=>{live.current=saved.current=readLayout(layoutKey);setPlan(live.current)},[layoutKey]);
  const [used,setUsed]=useState(store.used);
  useEffect(()=>setUsed(store.used),[store.id,store.used]);
  const [menu,setMenu]=useState(false);
@@ -33,7 +35,21 @@ export function WarehouseRoom({store,player}:{store:Store;player:string}){
  const [panel,setPanel]=useState(""),[locked,setLocked]=useState(false);
  const router=useRouter();
  const keys=useRef(new Set<string>());
+ function closePanel(){
+  setPanel("");
+  const canvas=ref.current;
+  canvas?.focus({preventScroll:true});
+  if(resume.current&&canvas&&!document.pointerLockElement){
+   try{canvas.requestPointerLock()?.catch(()=>{})}catch{/* Browser may require another click. */}
+  }
+  resume.current=false;
+  if(panel==="Craft items")router.refresh();
+ }
+ function move(){
+  keys.current.clear();setMenu(false);setMoving(near==="Storage"?"rack":"bench");
+ }
  function useObject(name:string){
+  resume.current=!!ref.current&&document.pointerLockElement===ref.current;
   setMenu(false);
   keys.current.clear();
   if(ref.current&&document.pointerLockElement===ref.current)document.exitPointerLock();
@@ -44,13 +60,17 @@ export function WarehouseRoom({store,player}:{store:Store;player:string}){
  useEffect(()=>{
   const sync=()=>{const active=document.pointerLockElement===ref.current;setLocked(active);if(active)setMenu(false);};
   const action=(e:KeyboardEvent)=>{
+   if(moving)return;
    if(e.key==="Escape")setMenu(false);
+   if(e.code==="KeyM"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!panel&&progress===1&&!failed&&!document.querySelector("dialog[open]")){
+    e.preventDefault();move();return;
+   }
    if(e.defaultPrevented||menu||progress<1||failed||e.code!=="KeyE"||e.repeat||!near||panel||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("dialog[open]"))return;
    e.preventDefault();useObject(near);
   };
   document.addEventListener("pointerlockchange",sync);window.addEventListener("keydown",action);
   return ()=>{document.removeEventListener("pointerlockchange",sync);window.removeEventListener("keydown",action);};
- },[near,panel,menu,progress,failed]);
+ },[near,panel,menu,progress,failed,moving]);
  useEffect(()=>{
   if(!plan)return;
   let disposed=false,stop:(()=>void)|undefined;
@@ -58,9 +78,9 @@ export function WarehouseRoom({store,player}:{store:Store;player:string}){
   const report=(value:number)=>{if(!disposed)setProgress(value);};
   setNear("");setProgress(0);setFailed(false);
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
-   const building=await loadInterior(store,report,plan);
+   const building=await loadInterior(store,report,live.current);
    if(disposed||!ref.current)return;
-   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,plan);
+   stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,live);
   }).catch(()=>{if(!disposed)setFailed(true);});
   return ()=>{disposed=true;stop?.();input.clear();};
  },[store.id,store.building_type,store.station_space,plan]);
@@ -75,12 +95,12 @@ export function WarehouseRoom({store,player}:{store:Store;player:string}){
  },[store.lease?.ends_at]);
 
  return <><main className={"wh-room"+(garage?" wh-garage":"")}>
-  <canvas tabIndex={0} onPointerDownCapture={e=>{
-    if(e.button===0&&document.pointerLockElement===e.currentTarget&&near&&!panel&&!menu&&progress===1){
+  <canvas data-moving={moving||undefined} tabIndex={0} onPointerDownCapture={e=>{
+    if(e.button===0&&document.pointerLockElement===e.currentTarget&&near&&!moving&&!panel&&!menu&&progress===1){
      e.stopPropagation();useObject(near);
     }
    }} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Press E or tap the nearby action. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
-  <button className="wh-toggle" hidden={locked} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();keys.current.clear();setMenu(!menu);}}>
+  <button className="wh-toggle" hidden={locked||!!moving} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();keys.current.clear();setMenu(!menu);}}>
    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
   </button>
   <div id="wh-actions" data-open={menu}>
@@ -102,24 +122,28 @@ export function WarehouseRoom({store,player}:{store:Store;player:string}){
    <a href="/warehouses">Back to properties</a>
   </section>}
   {failed&&<p role="alert">Couldn’t open this room. <button onClick={()=>location.reload()}>Retry</button></p>}
-  {near&&!menu&&!panel&&progress===1&&!failed&&<button className="wh-use" key={near} aria-keyshortcuts="E" onClick={()=>useObject(near)}>
+  {near&&!moving&&!menu&&!panel&&progress===1&&!failed&&<button className="wh-use" key={near} aria-keyshortcuts="E" onClick={()=>useObject(near)}>
    <kbd aria-hidden="true">E</kbd><GameIcon name={prompt[0]} size={23}/>
    <span><strong>{prompt[1]}</strong><small>{prompt[2]}</small></span>
    <span className="wh-tap" aria-hidden="true">Tap</span>
   </button>}
+  {near&&near!=="Exit"&&!moving&&!menu&&!panel&&progress===1&&<button className="wh-grab" onClick={move}><kbd>M</kbd>Move {near==="Storage"?"storage":"station"}</button>}
   {locked&&<span className="wh-reticle" aria-hidden="true"/>}
   <aside>{[["w","↑","Forward"],["a","←","Left"],["s","↓","Back"],["d","→","Right"]].map(([key,label,name])=>
    <button key={key} aria-label={name} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);}} onLostPointerCapture={()=>keys.current.delete(key)}>{label}</button>)}</aside>
   <footer id="wh-links" data-open={menu}><button className="wh-install-storage" onClick={()=>useObject("Storage")}>Storage · {used} / {store.capacity}</button>
    {store.station_space?<button className="wh-craft-button" onClick={()=>useObject("Craft items")}>Craft items</button>:<StationInstall store={{...store,used}}/>}
-   <button onClick={()=>useObject("Arrange room")}>Arrange room</button>
+   <button disabled={progress<1} onClick={move}>Arrange room</button>
    <a href={"/districts/"+store.district_slug+"?tab=Plots&plot="+store.plot_id}>Property</a>
   </footer>
- </main>{panel==="Arrange room"&&plan?<RoomEditor garage={garage} plan={plan} close={()=>setPanel("")} save={draft=>{
-  localStorage.setItem(layoutKey,JSON.stringify(draft));
-  pose.current={x:0,z:garage?2.73:8.55,yaw:0,pitch:0};
-  setPlan({...draft});setPanel("");setNear("");setProgress(0);
- }}/> :panel&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={()=>{setPanel("");if(panel==="Craft items")router.refresh();ref.current?.focus({preventScroll:true});}}/>}</>;
+  {moving&&<RoomEditor garage={garage} initial={saved.current} storage={moving==="rack"} switchPiece={()=>setMoving(moving==="rack"?"bench":"rack")} preview={v=>{live.current=v}} finish={save=>{
+   if(save){
+    localStorage.setItem(layoutKey,JSON.stringify(live.current));
+    saved.current=live.current;
+   }else live.current=saved.current;
+   setMoving("");ref.current?.focus({preventScroll:true});
+  }}/>}
+ </main>{panel&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 
 function StationInstall({store}:{store:Store}){

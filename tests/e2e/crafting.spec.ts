@@ -104,37 +104,70 @@ for(const room of ["garage","warehouse"]){
    await expect(search).toBeVisible();
    await page.keyboard.press("Escape");
    await expect(search).toBeHidden();
-   await menu.click();
-   await page.getByRole("button",{name:"Arrange room"}).click();
-   await page.getByRole("button",{name:"Left wall"}).click();
-   await page.getByRole("slider",{name:/Station position/}).press("ArrowRight");
-   await page.getByRole("slider",{name:/Storage position/}).press("ArrowRight");
+   await page.keyboard.press("m");
+   await expect(page.locator(".wh-move")).toBeVisible();
+   await expect(page.locator("dialog[open]")).toHaveCount(0);
+   await page.keyboard.press("ArrowLeft");
+   await page.keyboard.press("ArrowDown");
+   await page.keyboard.press("f");
+   await page.waitForTimeout(300);
    await capture(page,"layout-"+room);
-   await page.getByRole("button",{name:"Save layout"}).click();
-   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.keyboard.press("Enter");
+   await expect(page.locator(".wh-move")).toHaveCount(0);
    await page.reload();
    await expect(page.locator(".wh-room canvas")).toBeVisible();
    await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   if(room==="garage"){
+    await page.locator(".wh-room canvas").click();
+    await expect(page.locator(".wh-reticle")).toBeVisible();
+   }
    await page.keyboard.down("w");await page.keyboard.down("a");
    try{await expect(page.locator(".wh-use")).toContainText("Craft items",{timeout:15000});}
    finally{await page.keyboard.up("w");await page.keyboard.up("a");}
    await capture(page,"moved-"+room);
    await page.keyboard.press("e");await expect(search).toBeVisible();
    await page.getByRole("button",{name:new RegExp("Back to "+room)}).click();
+   if(room==="garage"){
+    await expect(page.locator(".wh-reticle")).toBeVisible();
+    await page.evaluate(()=>document.exitPointerLock());
+   }
    await menu.click();await page.getByRole("button",{name:"Arrange room"}).click();
-   await expect(page.getByRole("button",{name:"Left wall"})).toHaveAttribute("aria-pressed","true");
-   await page.getByRole("button",{name:"Reset",exact:true}).click();
-   await expect(page.getByRole("slider",{name:/Storage position/})).toHaveValue("0");
-   await page.getByRole("button",{name:"Cancel"}).click();
+   await page.getByRole("button",{name:/Reset/}).click();
+   await page.getByRole("button",{name:/Cancel/}).click();
    await page.reload();
    await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
    await page.keyboard.down("w");
    if(room==="warehouse")await page.keyboard.down("d");
    try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:15000});}
    finally{await page.keyboard.up("w");await page.keyboard.up("d");}
+   if(room==="garage"){
+    await page.locator(".wh-room canvas").click({position:{x:120,y:160}});
+    await expect(page.locator(".wh-reticle")).toBeVisible();
+   }
    await capture(page,"storage-"+room);
    await page.keyboard.press("e");
    await expect(page.getByRole("dialog",{name:"Storage"})).toBeVisible();
+   await page.keyboard.press("Escape");
+   await expect(page.locator(".wh-use")).toBeVisible();
+   if(room==="garage"){
+    await expect(page.locator(".wh-reticle")).toBeVisible();
+    await page.keyboard.press("m");await page.keyboard.press("f");
+    await page.keyboard.press("Enter");
+   }else{
+    await page.locator(".wh-grab").tap();
+    await page.getByRole("button",{name:/Window/}).tap();
+    await page.locator(".wh-save").tap();
+   }
+   await page.reload();
+   await expect(page.locator(".wh-arrival")).toHaveCount(0,{timeout:20000});
+   await page.keyboard.down("w");
+   const dir=room==="garage"?"a":"d";
+   await page.keyboard.down(dir);
+   try{await expect(page.locator(".wh-use")).toContainText("Storage",{timeout:15000});}
+   finally{await page.keyboard.up("w");await page.keyboard.up(dir);}
+   await page.keyboard.press("m");
+   await page.waitForTimeout(300);
+   await capture(page,"window-"+room);
   });
  });
 }

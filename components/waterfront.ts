@@ -25,19 +25,31 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   shell.scene.add(door);
  }
  masonry(shell.scene,lights.scene,garage);
- const {side,bench,rack}=offsets(plan,garage);
+
  const furniture=new T.Group();
 
  shell.scene.add(furniture);
- const occupied=furnish(furniture,fixtures.scene,store,bench,rack,side);
+ function arrange(value:RoomLayout){
+ furniture.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
+ furniture.clear();
+ const {side,bench,rack,push,slide,turned}=offsets(value,garage);
+ furniture.rotation.y=turned?Math.PI/2:0;
+ furniture.position.set(turned ? .99 : 0,0,turned?-1.08:0);
+ const occupied=furnish(furniture,fixtures.scene,store,bench,rack,side,push,slide,turned);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
   prop.position.set(side*x,y,z);prop.rotation.y=side*yaw;prop.scale.setScalar(scale);
-  const onBench=garage?x>2:x>0&&z>0;
+  const onBench=garage?x>2&&z> -1.8:x>0&&z>0;
+  if(onBench)prop.position.x+=side*push;
+  else if(x<0)prop.position.x-=side*slide;
   if(onBench){
    const center=garage?-.38:2.9;
    prop.position.z=center+side*(z-center)+bench;
   }else if(garage?z< -1.8:x<0)prop.position.z+=rack;
+  if(turned&&(id==="Zephyr"||id==="Roadmaster")){
+   prop.position.set(-z-1.08,y,-x-.99);
+   prop.rotation.y=-yaw-Math.PI/2;
+  }
   furniture.add(prop);
  }
  if(garage){
@@ -58,7 +70,9 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   place("Coffee",-4.21,0,3.93,-1.17,1.06);
   for(let i=0;i<5;i++)place("Coffee",4.1+.73*(i%3),0,-5.95+Math.floor(i/3)*.74,i*1.41,1.05+i*.042);
  }
- return {building:shell.scene,port:port.scene};
+ }
+ arrange(plan);
+ return {building:shell.scene,port:port.scene,arrange};
 }
 
 export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,plan:RoomLayout,refresh:()=>void,progress:(value:number)=>void){
@@ -124,8 +138,14 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  const fill=new T.PointLight(0xffbf79,garage?3:12,garage?3.5:5);
  fill.position.set(garage?1.48:-3.8,garage?2.15:3,garage?-1.4:2.7);scene.add(fill);
  scene.add(new T.HemisphereLight(0xc0d9ff,0x865334,.53));
- const layout=offsets(plan,garage);
- const desk=new T.PointLight(0xffad48,2.4,3);desk.position.set(layout.side*(garage?2.23:5.26),1.45,layout.bench+(garage ? -.38 : 2.9)+layout.side*.765);scene.add(desk);
+
+ const desk=new T.PointLight(0xffad48,2.4,3);scene.add(desk);
+ function moveLamp(value:RoomLayout){
+  const layout=offsets(value,garage);
+  const x=layout.side*((garage?2.23:5.26)+layout.push),z=layout.bench+(garage ? -.38 : 2.9)+layout.side*.765;
+  desk.position.set(layout.turned?z+.99:x,1.45,layout.turned?-x-1.08:z);
+ }
+ moveLamp(plan);
  const tide=harbor(scene,port,garage);
- return {floor,tide,ready:()=>loaded,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
+ return {floor,tide,moveLamp,ready:()=>loaded,dispose(){reflections.dispose();maps.forEach(t=>t.dispose());}};
 }

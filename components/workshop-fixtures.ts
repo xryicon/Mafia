@@ -3,7 +3,7 @@ import type {Store} from "@/lib/inventory";
 
 // Blender models face +Z in glTF. Repeat furniture via instancing, keeping
 // the number of draw calls independent of how full the player's property is.
-export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,rack:number,side:number){
+export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,rack:number,side:number,push:number,slide:number,turned:boolean){
  const garage=store.building_type==="garage";
  const capacity=garage?12:24;
  const used=Math.min(capacity,Math.ceil(capacity*store.used/Math.max(1,store.capacity)));
@@ -14,6 +14,12 @@ export function furnish(shell:T.Group,library:T.Group,store:Store,bench:number,r
   else if(garage||x<0)z+=rack;
   // Face the aisle without mirroring lettering on the models.
   if(id==="Vise"&&side===-1)z+=2*.837;
+  if(id==="Joiner"||id==="Vise")x+=push;
+  else if(x<0)x-=slide;
+  if(turned&&id==="Spare"){
+   // Keep the tyres by the side wall and the doorway clear.
+   [x,z]=[-z-1.08,-x-.99];
+  }
   x*=side;
   yaw*=side;
   const source=library.getObjectByName(id);
