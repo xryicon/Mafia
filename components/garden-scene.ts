@@ -167,12 +167,26 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    slots.every((s,i)=>!s.stage||i===placing||Math.hypot(s.x-x,s.z-z)>=90);
   ghost.visible=placing>=0;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
   target=-1;let best=1.95;
+  const clock=Date.now()+offset;
   pots.forEach((o,i)=>{
    if(!o.visible)return;
    const dx=o.position.x-p.x,dz=o.position.z-p.z,d=Math.hypot(dx,dz);
    const dot=(dx*direction.x+dz*direction.z)/(d*Math.hypot(direction.x,direction.z)||1);
    if(d<best&&dot>.84){target=i;best=d;}
-   if(slots[i].stage===5){
+   const stage=slots[i].stage;
+   if(stage>=4){
+    const fraction=T.MathUtils.clamp(1-(Date.parse(slots[i].ready)-clock)/(stage===4?180000:300000),0,1);
+    const section=o.getObjectByName(stage===4?"Growth1":"Growth2")!;
+    const scale=.24+.76*T.MathUtils.smoothstep(fraction,0,stage===4?1:.72);
+    section.scale.setScalar(scale);
+    const anchor=stage===4?1.065:1.445;
+    section.position.y=anchor*(1-scale);
+    if(stage===5){
+     const top=o.getObjectByName("Bloom")!;
+     top.scale.copy(section.scale);top.position.y=section.position.y;
+    }
+   }
+   if(stage===5){
     const progress=T.MathUtils.clamp(1-(Date.parse(slots[i].ready)-Date.now()-offset)/300000,0,1);
     const bloom=o.getObjectByName("Bloom");
     if(bloom)for(const flower of bloom.children){
@@ -227,7 +241,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
     const level=["Growth0","Growth1","Growth2","Bloom"].indexOf(node.name);
     if(level<0)continue;
     if(slots[active].stage===3+Math.min(level,2)&&animation!=="move"){
-     const v=t;
+     const v=t*(level===0?1:.24);
      node.visible=true;node.scale.setScalar(Math.max(.001,v));node.position.y=(.685+.38*Math.min(level,2))*(1-v);
     }
    }

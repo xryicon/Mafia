@@ -93,20 +93,30 @@ finish('Can')
 for level in range(3):
  base=.685+level*.38
  line([(0,0,base),(0,0,base+.405)],.017-level*.003,leaves[1])
- for j in range(15 if level!=2 else 12):
-  a=j*2.4+level;z=base+.05+j*.024;reach=(.51+.25*level-.16*level**2)*random.uniform(.71,1.14)
-  center=Vector((cos(a)*reach*.52,sin(a)*reach*.52,z+.135))
-  line([(0,0,z),center],.007,leaves[1])
+ for j in range([8,10,8][level]):
+  a=j*2.4+level;z=base+.05+j*.035;reach=[.48,.55,.39][level]*random.uniform(.86,1.08)
+  radial=Vector((cos(a),sin(a),0));across=Vector((-sin(a),cos(a),0));up=Vector((0,0,1))
+  center=radial*reach*.58+up*(z+.145)
+  line([up*z,radial*reach*.32+up*(z+.1),center],.006,leaves[1])
+  # Tilt the entire fan together, keeping all seven blades in one plane.
+  pitch=random.uniform(.38,.95)-.11*level
+  forward=radial*cos(pitch)-up*sin(pitch)
+  normal=up*cos(pitch)+radial*sin(pitch)
+  pigment=random.choice(leaves)
   for k in range(-3,4):
-   angle=a+k*.465;axis=Vector((cos(angle),sin(angle),0));side=Vector((-sin(angle),cos(angle),0));length=reach*(1.02-.17*abs(k));v=[]
-   twist=random.uniform(-.45,.45);tilt=random.uniform(-.21,.38);bend=random.uniform(.9,1.36)
-   for i in range(29):
-    t=i/28;w=sin(pi*t)**.76*length*(.079 if i%2 else .059)
-    p=center+axis*length*t+Vector((0,0,length*((.59+tilt)*t-bend*1.14*t*t)+.06*t))
-    lateral=side*w+Vector((0,0,w*(twist+sin(7*t)*.19)))
-    v.extend([p-lateral,p+Vector((0,0,w*.29)),p+lateral])
-   if k==0:line([v[i*3+1] for i in range(19)],.0018,leaves[2])
-   o=mesh(v,[(i,i+3,i+4,i+1) for i in range(84) if i%3!=2],random.choice(leaves));texture(o,[(i%3*.5,i//3/28) for i in range(87)])
+   angle=k*.485;axis=forward*cos(angle)+across*sin(angle)
+   side=across*cos(angle)-forward*sin(angle)
+   length=reach*[1,.84,.59,.355][abs(k)];v=[]
+   for i in range(37):
+    t=i/36
+    w=sin(pi*t)**.88*length*(.112 if i%2 else .081)*(1+.08*abs(k))
+    p=center+axis*length*t+normal*length*(.31*t-.42*t*t)
+    lateral=side*w+normal*w*.12*sin(6*t+k)
+    tooth=axis*(.018*length if i%2 else 0)
+    v.extend([p-lateral+tooth,p+normal*w*.23,p+lateral+tooth])
+   if abs(k)<2:line([v[i*3+1] for i in range(0,32,3)],.00125,leaves[2])
+   o=mesh(v,[(i,i+3,i+4,i+1) for i in range(108) if i%3!=2],pigment)
+   texture(o,[(i%3*.5,i//3/36) for i in range(111)])
    for face in o.data.polygons:face.use_smooth=True
  finish('Growth'+str(level))
 # Flowering branches and their local attachment points.
