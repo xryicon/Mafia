@@ -88,3 +88,8 @@ body:has(.range-immersive [data-gallery]){overflow:hidden}
 @media(max-height:500px){
  .range-board.range-immersive:has([data-gallery]) .range-intro{bottom:74px}
 }
+
+.range-fallback,.range-unavailable{display:none}
+.range-board:has(canvas[data-failure]) .range-fallback{display:block;color:#ecd5b0;background:#101717;padding:12px}
+.range-board:has(canvas[data-failure="unsupported"]) .range-unavailable{display:inline}
+.range-board:has(canvas[data-failure="unsupported"]) .range-interrupted{display:none}
