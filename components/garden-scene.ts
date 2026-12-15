@@ -3,6 +3,36 @@ import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {createClient} from "@/lib/supabase/client";
 import {duration} from "@/lib/game";
 
+function gardenMaps(){
+ const loader=new T.TextureLoader();
+ function load(name:string){
+  const map=loader.load("/art/garden/"+name+".webp");
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.anisotropy=4;
+  if(name!=="relief")map.colorSpace=T.SRGBColorSpace;
+  return map;
+ }
+ return {blade:load("blade"),terra:load("terra"),patina:load("patina"),linen:load("linen"),relief:load("relief")};
+}
+
+function dressGardenMesh(mesh:T.Mesh,maps:ReturnType<typeof gardenMaps>){
+ const mat=mesh.material as T.MeshStandardMaterial;
+ const leaf=mat.name.startsWith("Jade");
+ mesh.receiveShadow=true;
+ mat.envMapIntensity=.55;
+ if(leaf)mat.side=T.DoubleSide;
+ if(!mesh.geometry.hasAttribute("uv"))return;
+ const cloth=mat.name==="Jute";
+ if(leaf)mat.map=maps.blade;
+ else if(cloth)mat.map=maps.linen;
+ else if(mat.name==="Kiln fired"||mat.name==="Ochre")mat.map=maps.terra;
+ else if(mat.name==="Enamel")mat.map=maps.patina;
+ mat.bumpMap=leaf?maps.blade:cloth?maps.linen:maps.relief;
+ mat.bumpScale=leaf?.00025:cloth?.0018:.00085;
+ mat.roughnessMap=maps.relief;
+ mat.roughness=leaf?.98:mat.metalness>.25?.63:1;
+}
+
 type Slot={stage:number;token:string;ready:string;x:number;z:number};
 export type PotControls={command:(key:string)=>void};
 export type PotHint={label:string;placing:boolean;target:boolean;free:boolean};
@@ -15,18 +45,13 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  let x=0,z=0,valid=false,last="",notice="",until=0;
  const pots:T.Group[]=[];
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
- const pixels=new Uint8Array(256*256*4),grain=new T.DataTexture(pixels,256,256);
- for(let i=0;i<256*256;i++){
-  const v=130+Math.random()*100+20*Math.sin(i*.62);
-  pixels.set([v,v,v,255],i*4);
- }
- grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipMapLinearFilter;grain.generateMipmaps=true;grain.needsUpdate=true;
+ const maps=gardenMaps();
  const green=new T.MeshBasicMaterial({color:0x9fe0bb,transparent:true,opacity:.58,depthWrite:false});
  const ghost=new T.Group();root.add(ghost);
  const ring=new T.Mesh(new T.RingGeometry(.34,.36,64),green);
  ring.rotation.x=-Math.PI/2;ring.position.y=.012;ghost.add(ring);
  const tex=document.createElement("canvas");tex.width=tex.height=128;
- const ctx=tex.getContext("2d")!,gradient=ctx.createRadialGradient(64,64,15,64,64,64);
+ const ctx=tex.getContext("2d")!,gradient=ctx.createRadialGradient(64,64,29,64,64,64);
  gradient.addColorStop(0,"#000e");gradient.addColorStop(.52,"#0006");gradient.addColorStop(1,"#0000");
  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
  const shadow=new T.Mesh(new T.PlaneGeometry(1.12,1.12),new T.MeshBasicMaterial({map:new T.CanvasTexture(tex),transparent:true,depthWrite:false}));
@@ -79,15 +104,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(disposed){disposeMeshes(asset);return;}
   model=asset;
   asset.traverse(n=>{if(n instanceof T.Mesh){
-   n.receiveShadow=true;
-   const geom=n.geometry as T.BufferGeometry;
-   const pos=geom.getAttribute("position"),uv=[];
-   for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)+.51*pos.getZ(i))*2,(pos.getY(i)+.35*pos.getZ(i))*2);
-   geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-   n.material.bumpMap=grain;n.material.bumpScale=.002;
-   n.material.roughnessMap=grain;
-   n.material.envMapIntensity=.55;
-   if(n.material.name.startsWith("Jade"))n.material.side=T.DoubleSide;
+   dressGardenMesh(n,maps);
   }});
   const preview=asset.getObjectByName("Pot")!.clone();preview.scale.setScalar(.68);
   preview.traverse(n=>{if(n instanceof T.Mesh)n.material=green;});ghost.add(preview);
@@ -124,6 +141,15 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    const dx=o.position.x-p.x,dz=o.position.z-p.z,d=Math.hypot(dx,dz);
    const dot=(dx*direction.x+dz*direction.z)/(d*Math.hypot(direction.x,direction.z)||1);
    if(d<best&&dot>.84){target=i;best=d;}
+   if(slots[i].stage===5){
+    const progress=T.MathUtils.clamp(1-(Date.parse(slots[i].ready)-Date.now()-offset)/300000,0,1);
+    const bloom=o.getObjectByName("Bloom");
+    if(bloom)for(const flower of bloom.children){
+     if(!flower.name.startsWith("Flower"))continue;
+     const size=.21+.79*T.MathUtils.smoothstep(progress,0,1);
+     flower.scale.set(size,size**.76,size);
+    }
+   }
    if(!reduced)for(const child of o.children)if(child.name.startsWith("Growth"))child.rotation.y=.035*Math.sin(now*.0016+i+Number(child.name.slice(-1)));
   });
   const t=reduced?1:Math.min(1,(now-start)/1550);
@@ -162,5 +188,5 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
  }
  return {command,update,blocked:(x:number,z:number)=>slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
- dispose(){disposed=true;clearInterval(poll);scene.remove(root);disposeMeshes(root);grain.dispose();shadow.material.map?.dispose();shadow.material.dispose();shadow.geometry.dispose();drops.dispose();water.dispose();dirt.dispose();}};
+ dispose(){disposed=true;clearInterval(poll);scene.remove(root);disposeMeshes(root);Object.values(maps).forEach(map=>map.dispose());shadow.material.map?.dispose();shadow.material.dispose();shadow.geometry.dispose();drops.dispose();water.dispose();dirt.dispose();}};
 }
