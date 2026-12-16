@@ -113,6 +113,7 @@ const server = http.createServer(async(req,res) => {
  if(url.pathname==="/__range_setup"&&process.env.GAME_TEST_FIXTURE==="1"){let raw="";for await(const chunk of req)raw+=chunk;range.setup(JSON.parse(raw||"{}"));send(200,{ok:true});return;}
  if(url.pathname.startsWith("/rest/v1/rpc/crafting_")){let raw="";for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||"{}");send(200,url.pathname.endsWith("crafting_state")?crafting.read(p.p_building):url.pathname.endsWith("crafting_manage")?crafting.manage(p.p_payload):crafting.action(p.p_action,p.p_payload));return;}
  if(url.pathname==="/__crafting_setup"&&process.env.GAME_TEST_FIXTURE==="1"){let raw="";for await(const chunk of req)raw+=chunk;crafting.setup(JSON.parse(raw||"{}"));send(200,{ok:true});return;}
+ if(url.pathname==="/rest/v1/rpc/property_lamp"){req.resume();send(200,{token:"lamp",x:null,z:null,turned:false,powered:false,brightness:1});return;}
  if(url.pathname==="/rest/v1/rpc/property_garden"){req.resume();send(200,{now:new Date(),slots:[],rack:{started:[],token:"rack"}});return;}
  if(url.pathname.startsWith("/rest/v1/rpc/property_")){let raw="";for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||"{}");send(200,url.pathname.endsWith("property_manage")?properties.manage(p.p_action,p.p_payload):properties.action(p.p_action,p.p_payload));return;}
  if(url.pathname==="/rest/v1/rpc/telegram_preferences"){let raw="";for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||"{}");if(p.p_preferences)alertPreferences=p.p_preferences;send(200,alertPreferences);return;}

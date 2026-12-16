@@ -97,7 +97,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   yaw-=(e.clientX-x)*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-y)*.004,-1,1);
   x=e.clientX;y=e.clientY;
  };
- const garden=roomPots(scene,eye,garage,s.id,hint,b=>boxes.all.some(o=>overlap(o,b)),refresh);
+ const garden=roomPots(scene,eye,garage,s.id,hint,()=>{if(pitch>-.72)pitch=tilt=-.82;},b=>boxes.all.some(o=>overlap(o,b)),refresh);
  controller.current=garden;
  const motion=roomMotion();
  const down=(e:KeyboardEvent)=>{
@@ -172,7 +172,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   const next=byExit?"Exit":table<benchRange&&(shelf>=storageRange||table<shelf)?craft:shelf<storageRange?"Storage":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
-  garden.update(now);
+  garden.update(now);audio.lamp(garden.lampVolume());
   weather.update(now);
   if(composer)composer.render(dt);else renderer.render(scene,eye);
   if(!opened){opened=true;progress(1);}

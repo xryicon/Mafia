@@ -6,6 +6,7 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  let context: AudioContext | undefined;
  let steps: GainNode | undefined;
  let moving = 0;
+ let hum:GainNode|undefined;
  let muted = false;
  try { muted = localStorage.getItem("room-muted") === "1"; } catch {}
  const clips: HTMLAudioElement[] = [];
@@ -20,6 +21,11 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  }
  function init() {
   const ctx = context = new AudioContext();
+  hum=ctx.createGain();hum.gain.value=0;hum.connect(ctx.destination);
+  for(const [hz,level] of [[60,.6],[120,.25],[240,.075]]){
+   const tone=ctx.createOscillator(),gain=ctx.createGain();
+   tone.frequency.value=hz;gain.gain.value=level;tone.connect(gain).connect(hum);tone.start();
+  }
   const harbor = loop(ctx, STREET_AUDIO.ambience, garage ? .14 : .22);
   const wall = ctx.createBiquadFilter();
   wall.type = "lowpass";
@@ -136,6 +142,7 @@ export function roomAudio(canvas: HTMLCanvasElement, garage: boolean) {
  document.addEventListener("visibilitychange", visibility);
  if (navigator.userActivation?.hasBeenActive) resume();
  return {
+  lamp(value:number){if(hum&&context)hum.gain.setTargetAtTime(value*.05,context.currentTime,.04);},
   update: (active: boolean,rate=1) => move(active && !muted && !document.hidden,rate),
   dispose() {
    control.removeEventListener("click", toggle);
