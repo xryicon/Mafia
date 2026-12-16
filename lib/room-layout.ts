@@ -34,8 +34,8 @@ export function positions(layout:RoomLayout,garage:boolean){
  return items;
 }
 export function footprint(piece:Piece,p:Spot,garage:boolean):Rect{
- const w=piece==="bench"?1.34:garage?2.49:4.59;
- const d=piece==="bench" ? .66 : garage ? .49 : .93;
+ const w=piece==="bench"? .92:garage?2.49:4.59;
+ const d=piece==="bench" ? .37 : garage ? .49 : .93;
  return {x:p.x,z:p.z,w:p.r%2?d:w,d:p.r%2?w:d};
 }
 export function distance(box:Rect,x:number,z:number){

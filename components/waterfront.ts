@@ -1,4 +1,5 @@
 import {positions,type RoomLayout} from "@/lib/room-layout";
+import {pipework} from "./room-pipes";
 import {masonry} from "./room-masonry";
 import {harbor} from "./room-harbor";
 import {furnish} from "./workshop-fixtures";
@@ -12,8 +13,8 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
  let loaded=0;
- const models=[name,"fixtures","harbor","masonry","doors","wharf-wall",garage?"motor-stores":"bonded-store",name+"-floor"];
- const [shell,fixtures,port,lights,doors,wall,storage,slab]=await Promise.all(models.map(async id=>{
+ const models=[name,"workbench","harbor","masonry","doors","wharf-wall",garage?"motor-stores":"bonded-store",name+"-floor",name+"-pendant","copper-run",...(store.station_space?["bench-vice"]:[])];
+ const [shell,fixtures,port,lights,doors,wall,storage,slab,pendant,pipes,vice]=await Promise.all(models.map(async id=>{
   const result=await loader.loadAsync("/art/waterfront/"+id+".glb");
   progress(++loaded/models.length*.75);
   return result;
@@ -43,11 +44,12 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   shell.scene.getObjectByName("green")?.removeFromParent();
  }
  shell.scene.add(slab.scene);
- masonry(shell.scene,lights.scene,garage,wall.scene);
+ masonry(shell.scene,lights.scene,garage,wall.scene,pendant.scene);
+ pipework(shell.scene,pipes.scene,garage);
 
  const objects={bench:new T.Group(),rack:new T.Group()};
  shell.scene.add(objects.bench,objects.rack);
- furnish(objects.bench,fixtures.scene,store);
+ furnish(objects.bench,fixtures.scene,vice?.scene);
  // Both storage models are authored in metres, centred with +Z facing the aisle.
  objects.rack.add(storage.scene);
  const slots=Array.from({length:garage?12:24},(_,i)=>storage.scene.getObjectByName("Slot_"+String(i+1).padStart(2,"0"))!);
@@ -98,16 +100,25 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
   if(m.name==="Foundry"||m.name==="Crimson"){m.envMapIntensity=.38;return;}
   if(m.name==="Bronze"||m.name==="Nickel"||m.name==="Enamel"){m.envMapIntensity=.74;return;}
   switch(m.name){
+   case "Glow":m.emissiveIntensity=3.2;m.color.set(0x9a8b72);o.castShadow=false;break;
+   case "Weathered copper":case "Brass":case "Tarnish":case "Oxide":m.envMapIntensity=.62;break;
    case "bulb":m.emissiveIntensity=1.35;m.color.set(0x291809);break;
    case "Shutter":case "Strap":case "Frame":case "OakDoor":
     m.envMapIntensity=.095;m.roughness=Math.max(m.roughness,.67);m.bumpMap=m.map;m.bumpScale=.002;break;
+   case "Concrete":m.envMapIntensity=.075;break;
    case "brick":m.map=map("waterfront/mortar",true,4);m.color.set(0x73655a);m.roughness=1;break;
    case "Clay":case "Kiln":m.bumpMap=m.map;m.bumpScale=.002;m.envMapIntensity=.06;break;
    case "Aged":case "Shade":m.envMapIntensity=.62;break;
    case "Opal":m.color.set(0x261205);m.emissiveIntensity=1.55;o.castShadow=false;break;
    case "Reflector":m.color.set(0x241709);m.emissiveIntensity=.14;o.castShadow=false;break;
    case "oak":case "timber":finish(m,"oak");m.color.set(m.name==="oak"?0xcfa986:0x967356);m.roughness=.95;m.normalScale.setScalar(.7);break;
-   case "steel":case "black":case "green":case "red":
+   case "black":case "steel":
+    finish(m,"steel");
+    m.color.set(m.name==="black"?0x88796b:0x9b9891);
+    m.metalness=.25;m.roughness=.66;m.envMapIntensity=.46;
+    m.emissive.set(0x282320);m.emissiveIntensity=.65;
+    break;
+   case "green":case "red":
     finish(m,"steel");m.color.multiplyScalar(2.4);m.roughness=.79;break;
    default:m.envMapIntensity=.155;
   }
@@ -123,18 +134,18 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  }
 
  for(const side of garage?[-1]:[-1,1]){
-  const moon=new T.SpotLight(0x82bdff,garage?68:415,garage?9:22,.85,.67);
+  const moon=new T.SpotLight(0x99c6ff,garage?40:215,garage?9:22,.85,.67);
   moon.position.set(side*(garage?2.75:7.6),garage?2.6:5,garage?-.25:-2);
   moon.target.position.set(0,0,garage?1:3);scene.add(moon,moon.target);
  }
  const fill=new T.PointLight(0xffbf79,garage?3:12,garage?3.5:5);
  fill.position.set(garage?1.48:-3.8,garage?2.15:3,garage?-1.4:2.7);scene.add(fill);
- scene.add(new T.HemisphereLight(0xc0d9ff,0x865334,.53));
+ scene.add(new T.HemisphereLight(0xc0d9ff,0xb08b72,.66));
 
- const desk=new T.PointLight(0xffad48,2.4,3);scene.add(desk);
+ const desk=new T.PointLight(0xffce98,.65,3);scene.add(desk);
  function moveLamp(value:RoomLayout){
   const b=positions(value,garage).bench;
-  desk.position.set(.765,1.45,-.05).applyAxisAngle(new T.Vector3(0,1,0),b.r*Math.PI/2);
+  desk.position.set(.48,1.62,-.05).applyAxisAngle(new T.Vector3(0,1,0),b.r*Math.PI/2);
   desk.position.x+=b.x;desk.position.z+=b.z;
  }
  moveLamp(plan);

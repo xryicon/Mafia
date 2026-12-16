@@ -3,7 +3,43 @@ import * as T from "three";
 export const pendantRows=(garage:boolean)=>garage?[-1.25,1.98]:[-11,-7,-3,1,5,9];
 export const pendantColumns=(garage:boolean)=>garage?[0]:[-3.15,3.15];
 
-export function masonry(shell:T.Group,library:T.Group,garage:boolean,wallModel:T.Group){
+// Use the clean part of the clay scan. The original damp edge otherwise
+// repeats above every lintel. Anchor grain to the building, not each panel.
+function finishWall(material:T.MeshStandardMaterial,clay:boolean){
+ material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
+   #ifdef USE_MAP
+    vec2 grain=1.-abs(mod(vMapUv,2.)-1.);
+    grain.y=.04+.70*grain.y;
+    diffuseColor*=texture2D(map,grain);
+   #endif
+  `);
+  shader.vertexShader=shader.vertexShader.replace("#include <color_vertex>",`
+   #include <color_vertex>
+   vec3 base=instanceMatrix[3].xyz;
+   vec3 wallPoint=(instanceMatrix*vec4(position,1.)).xyz;
+   float along=dot(wallPoint,instanceMatrix[0].xyz);
+   #ifdef USE_MAP
+    vMapUv=vec2(along*.237+wallPoint.y*.013,.51-wallPoint.y*.31);
+   #endif
+   #if defined(USE_COLOR) && defined(USE_MAP)
+    // Each fired brick has one original tint across its bevels.
+    if(${clay?"true":"false"}){
+     vec3 key=fract((base+color.rgb*73.17)*vec3(.1031,.11369,.13787));
+     key+=dot(key,key.yzx+19.19);
+     float kiln=fract((key.x+key.y)*key.z);
+     vec3 earth=mix(vec3(.21,.066,.037),vec3(.63,.209,.091),kiln);
+     vColor.rgb=mix(earth,vColor.rgb,.24);
+    }
+    float variation=sin(along*1.83+wallPoint.y*.8)*sin(wallPoint.y*2.35-along*.39);
+    vColor.rgb*=(1.+.085*variation)*mix(.87,1.,smoothstep(.0,.45,wallPoint.y));
+   #endif
+  `);
+ };
+ material.customProgramCacheKey=()=>clay?"wharf-clay":"wharf-lime";
+}
+
+export function masonry(shell:T.Group,library:T.Group,garage:boolean,wallModel:T.Group,pendant:T.Group){
  const placements=new Map<T.Mesh,T.Matrix4[]>();
  const sources=new Map<string,T.Mesh[]>();
  const width=garage?3:8,depth=garage?4:12,roof=garage?3.72:8;
@@ -42,6 +78,7 @@ export function masonry(shell:T.Group,library:T.Group,garage:boolean,wallModel:T
    for(const id of ["Fired_clay","Recessed_lime"]){
     const source=sources.get(id)![0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
     const material=source.material.clone();
+    finishWall(material,id==="Fired_clay");
     material.clippingPlanes=cuts;
     material.clipShadows=true;
     const panels=new T.InstancedMesh(source.geometry,material,(end-first)*(limit-base));
@@ -74,10 +111,9 @@ export function masonry(shell:T.Group,library:T.Group,garage:boolean,wallModel:T
   place("Bulkhead",side*(garage?2.655:4.25),garage?2.29:3.13,-depth+.022,0,garage?.88:1.37);
  }
  for(const z of pendantRows(garage))for(const x of pendantColumns(garage)){
-  const scale=garage?.89:1.24,y=garage?3.04:4.35;
-  place("Pendant",x,y,z,0,scale);
-  const start=y+.4*scale;
-  place("Stem",x,start,z,0,1,(garage?roof:5.82)-start,1);
+  const fixture=pendant.clone();
+  fixture.position.set(x,garage?3.04:4.35,z);
+  shell.add(fixture);
  }
  for(const [mesh,matrices] of placements){
   const inst=new T.InstancedMesh(mesh.geometry,mesh.material,matrices.length);

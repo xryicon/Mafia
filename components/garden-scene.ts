@@ -166,14 +166,14 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  const poll=setInterval(()=>{if(!document.hidden&&!animation&&placing<0)void request();},20000);
  function disposeMeshes(obj:T.Object3D){obj.traverse(n=>{if(n instanceof T.Mesh){n.geometry.dispose();n.material.dispose();}});}
  const loader=new GLTFLoader();
- Promise.all([loader.loadAsync("/art/garden.glb"),loader.loadAsync("/art/garden/flowers.glb"),loader.loadAsync("/art/garden/rack.glb"),loader.loadAsync("/art/garden/scissors.glb")]).then(([{scene:asset},{scene:flowers},{scene:rackAsset},{scene:shears}])=>{
+ Promise.all([loader.loadAsync("/art/garden.glb"),loader.loadAsync("/art/garden/flowers.glb"),loader.loadAsync("/art/garden/drying-rack.glb"),loader.loadAsync("/art/garden/scissors.glb")]).then(([{scene:asset},{scene:flowers},{scene:rackAsset},{scene:shears}])=>{
   asset.getObjectByName("Bloom")!.add(...flowers.children);
   if(disposed){disposeMeshes(asset);disposeMeshes(rackAsset);disposeMeshes(shears);return;}
   model=asset;
   asset.traverse(n=>{if(n instanceof T.Mesh){
    dressGardenMesh(n,maps);
   }});
-  rackAsset.traverse(n=>{if(n instanceof T.Mesh)dressGardenMesh(n,maps);});
+  rackAsset.traverse(n=>{if(n instanceof T.Mesh){n.receiveShadow=true;n.material.envMapIntensity=.4;}});
   rack=dryingRack(rackAsset,asset.getObjectByName("Bloom")!,garage);
   root.add(rack.group);
   const frame=rack.group.children[0].clone();

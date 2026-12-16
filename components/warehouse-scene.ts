@@ -49,27 +49,31 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  scene.add(air);
  for(const z of pendantRows(garage)){
   for(const x of pendantColumns(garage)){
-   const bloom=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffae51,transparent:true,opacity:.12,blending:T.AdditiveBlending,depthWrite:false}));
+   const bloom=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffae51,transparent:true,opacity:.085,blending:T.AdditiveBlending,depthWrite:false}));
    bloom.position.set(x,garage?2.95:4.22,z);bloom.scale.setScalar(garage?1.02:2.05);scene.add(bloom);
+   const lamp=new T.PointLight(0xffcf98,garage?7.2:17,garage?6.8:10);
+   lamp.position.set(x,garage?2.82:4.06,z);
+   if(garage?z===-1.25:z===1&&x<0){
+    lamp.castShadow=true;
+    lamp.shadow.mapSize.setScalar(mobile?512:1024);
+    lamp.shadow.normalBias=.018;
+    lamp.shadow.bias=-.00015;
+    lamp.shadow.radius=2;
+   }
+   scene.add(lamp);
   }
-  const lamp=new T.PointLight(0xffae60,garage?10:39,garage?7:13);
-  lamp.position.set(garage?0:z%8===1||z===-7?-3.15:3.15,garage?2.68:3.87,z);
-  if(z===(garage?-1.25:1)){
-   lamp.castShadow=true;lamp.shadow.mapSize.setScalar(mobile?512:1024);lamp.shadow.normalBias=.023;
-  }
-  scene.add(lamp);
  }
  for(const side of [-1,1]){
-  const lamp=new T.PointLight(0xff9f47,garage?1.75:7,garage?3.2:5.5);
+  const lamp=new T.PointLight(0xffc48a,garage?1.25:4.5,garage?3.2:5.5);
   lamp.position.set(side*(garage?2.655:4.25),garage?2.29:3.13,garage?-3.65:-11.5);
   scene.add(lamp);
  }
- const entrance=new T.SpotLight(0xffbf80,garage?8:86,garage?6:11,1.05,.72);
+ const entrance=new T.SpotLight(0xffce98,garage?6:54,garage?6:11,1.05,.72);
  entrance.position.set(garage?-1.26:2.1,garage?3:5,garage?1.87:8);
  entrance.target.position.set(0,garage?1.3:2,garage?3.9:11.8);
  scene.add(entrance,entrance.target);
  if(!garage){
-  const key=new T.SpotLight(0xffb764,93,13,.83,.62);
+  const key=new T.SpotLight(0xffc891,56,13,.83,.62);
   key.position.set(-2.33,5,-8.5);key.target.position.set(0,2,-11.7);scene.add(key,key.target);
  }
  const composer=reflectionCapable()?new EffectComposer(renderer):null;

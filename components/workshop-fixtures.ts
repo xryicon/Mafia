@@ -1,13 +1,10 @@
 import * as T from "three";
-import type {Store} from "@/lib/inventory";
 
-// Local +Z faces the player. The room layout handles position and rotation.
-export function furnish(bench:T.Group,library:T.Group,store:Store){
- const table=library.getObjectByName("Joiner")!.clone();
+// The workshop assets use a floor origin and face the local +Z aisle.
+export function furnish(bench:T.Group,table:T.Group,vice?:T.Group){
  bench.add(table);
- if(store.station_space){
-  const vice=library.getObjectByName("Vise")!.clone();
-  vice.position.set(-.837,1.06,.38);
+ if(vice){
+  vice.position.set(-.58,.911,.19);
   bench.add(vice);
  }
 }
