@@ -1,6 +1,6 @@
 import * as T from "three";
 
-export type RackState={x:number|null;z:number|null;started:string[];token:string};
+export type RackState={rotation?:number;x:number|null;z:number|null;started:string[];token:string};
 export function dryingRack(asset:T.Group,flowers:T.Object3D,garage:boolean){
  const group=new T.Group();
  group.position.set(garage?-1.94:3.71,0,garage?1.88:6.42);

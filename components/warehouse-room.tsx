@@ -109,7 +109,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
    if(moving)return;
    if(e.key==="Escape")setMenu(false);
    if(!e.defaultPrevented&&progress===1&&!failed&&!panel&&!menu&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")&&
-    (e.code==="KeyP"||e.code==="KeyR"&&pot.rackFree||e.code==="KeyG"&&pot.pickup||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
+    (e.code==="KeyP"||e.code==="KeyR"&&(pot.placing||pot.rackFree)||e.code==="KeyG"&&pot.pickup||e.code==="KeyB"&&pot.budding||e.code==="KeyM"&&pot.target||e.code==="Escape"&&pot.placing||e.code==="KeyE"&&(pot.placing||pot.target||pot.label))){
     e.preventDefault();pots.current?.command(e.code);return;
    }
    if(!pot.placing&&e.code==="KeyM"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!panel&&progress===1&&!failed&&!document.querySelector("dialog[open]")){
@@ -185,7 +185,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   {!moving&&!menu&&!panel&&progress>=1&&<>
    {pot.label&&<button className="wh-use" onClick={()=>pots.current?.command("KeyE")}><kbd>E</kbd>{pot.label}</button>}
    {(!locked||pot.placing||pot.target)&&<div className="wh-pots">
-    {pot.placing?<button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button>:<>
+    {pot.placing?<><button onClick={()=>pots.current?.command("KeyR")}>Rotate · R</button><button onClick={()=>pots.current?.command("Escape")}>Cancel placement</button></>:<>
      {pot.budding&&<button onClick={()=>pots.current?.command("KeyB")}>Next bud · B</button>}
      {pot.target&&<button onClick={()=>pots.current?.command("KeyM")}>Move {pot.rack?"rack":"pot"} · M</button>}
      {pot.pickup&&<button onClick={()=>pots.current?.command("KeyG")}>Pick up {pot.rack?"rack":"pot"} · G</button>}

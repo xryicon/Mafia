@@ -60,16 +60,16 @@ function dressGardenMesh(mesh:T.Mesh,maps:ReturnType<typeof gardenMaps>){
 }
 
 import {condition,gardenVariants,sizePlant} from './garden-variants';
-type Slot={height:number;spread:number;buds:number;picked:number;stage:number;token:string;ready:string;x:number;z:number};
+type Slot={rotation?:number;height:number;spread:number;buds:number;picked:number;stage:number;token:string;ready:string;x:number;z:number};
 export type PotControls={command:(key:string)=>void};
 export type PotHint={rack?:boolean;rackFree?:boolean;pickup?:boolean;budding?:boolean;label:string;placing:boolean;target:boolean;free:boolean};
 const actions=["place","fill","plant","water","water","harvest"];
 const labels=["Place pot","Add soil","Plant seed","Water seedling","Water plant","Pick bud"];
 
-export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,aim:()=>void,occupied:(b:Rect)=>boolean,refresh:()=>void){
+export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id:string,hint:(v:PotHint)=>void,occupied:(b:Rect)=>boolean,refresh:()=>void){
  const root=new T.Group();root.name="Property pots";scene.add(root);
  let slots:Slot[]=[],model:T.Group|undefined,disposed=false,busy=false,placing=-1,target=-1,offset=0;
- let x=0,z=0,valid=false,last="",notice="",until=0;
+ let rotation=0,x=0,z=0,valid=false,last="",notice="",until=0;
  const pots:T.Group[]=[],plants:T.Group[]=[];
  const variants=gardenVariants();
  let bud=-1,manual=-1,previous=-1;
@@ -81,8 +81,9 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  const maps=gardenMaps();
  let rack:ReturnType<typeof dryingRack>|undefined,rackState:RackState|undefined,atRack=false;
  const rackPreview=new T.Group();root.add(rackPreview);
+ function sideways(){return (rackState?.rotation??1)%2===0;}
  function intersects(b:Rect){
-  return (!!rack?.group.visible&&overlap(b,{x:rack.group.position.x,z:rack.group.position.z,w:.25,d:.83}))||
+  return (!!rack?.group.visible&&overlap(b,{x:rack.group.position.x,z:rack.group.position.z,w:sideways()? .83:.25,d:sideways()? .25:.83}))||
    slots.some(s=>s.stage&&overlap(b,{x:s.x/100,z:s.z/100,w:.31,d:.31}));
  }
  const scissors=new T.Group();scissors.visible=false;root.add(scissors);
@@ -106,6 +107,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  function sync(){
   if(!model)return;
   if(rack){
+   rack.group.rotation.y=(rackState?.rotation??(garage?1:3))*Math.PI/2;
    rack.group.visible=rackState?.x!=null;
    if(rackState?.x!=null)rack.group.position.set(rackState.x/100,0,rackState.z!/100);
   }
@@ -120,7 +122,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
     pot.add(shadow.clone());root.add(pot);pots.push(pot);
    }
    const pot=pots[i];pot.visible=s.stage>0;pot.position.set(s.x/100,0,s.z/100);
-   pot.rotation.y=i*2.39;
+   pot.rotation.y=(s.rotation??0)*Math.PI/2;
    for(const node of [...pot.children,...plants[i].children]){
     const threshold:Record<string,number>={Soil:2,Growth0:3,Growth1:4,Growth2:5,Bloom:5};
     node.visible=s.stage>=(threshold[node.name]??1);
@@ -136,7 +138,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(busy||disposed)return;
   busy=true;
   try{
-   const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:i<0?rackState?.token??null:slots[i]?.token??null,p_x:x,p_z:z,p_bud:action==='harvest'?bud:null});
+   const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:i<0?rackState?.token??null:slots[i]?.token??null,p_x:x,p_z:z,p_rotation:rotation,p_bud:action==='harvest'?bud:null});
    if(disposed)return;
    if(error||data?.error||!data?.slots){if(action!=="read"){placing=-1;setTimeout(()=>void request(),100);}
     if(action!=="read")cue("blocked");
@@ -192,6 +194,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   }
   if(busy||animation){tell("Wait for the current action to finish");return;}
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
+  if(placing>=0&&key==="KeyR"){rotation=(rotation+1)%4;valid=false;cue("slot");return;}
   if(placing>=0&&key!=="KeyE")return;
   if(key==="KeyG"){
    if(atRack)void request("take-rack");
@@ -201,7 +204,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(key==="drying-rack")key="KeyR";
   if(key==="KeyR"||key==="KeyM"&&atRack){
    if(key==="KeyR"&&rackState?.x!=null){tell("Aim at your rack and press M to move it");return;}
-   placing=slots.length;valid=false;aim();cue("preview");return;
+   placing=slots.length;rotation=rackState?.rotation??(garage?1:3);valid=false;cue("preview");return;
   }
   if(key==="plant-pot")key="KeyP";
   if(key==="soil"||key==="blackwater-seed"){
@@ -221,7 +224,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   }
   if(key==="KeyP"||key==="KeyM"){
    placing=key==="KeyM"?target:slots.findIndex(s=>!s.stage);
-   if(placing>=0){valid=false;aim();cue("preview");}else tell("All pot spaces are in use");
+   if(placing>=0){rotation=slots[placing].rotation??0;valid=false;cue("preview");}else tell("All pot spaces are in use");
   }else if(key==="KeyE"){
    if(placing>=0&&!valid)update(performance.now());
    if(placing>=0&&!valid){cue("blocked");return;}
@@ -244,23 +247,24 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   eye.getWorldDirection(direction);
   const frame=placing>=0&&placing===slots.length;
   const horizontal=Math.hypot(direction.x,direction.z)||1;
-  const reach=T.MathUtils.clamp(p.y*horizontal/Math.max(.05,-direction.y),frame?1.06:.58,3.35);
-  const width=garage?(frame?230:224):(frame?710:705);
-  const depth=garage?(frame?300:355):(frame?1100:1150);
+  const wide=frame&&rotation%2===0;
+  const reach=direction.y>-.45?1.7:T.MathUtils.clamp(p.y*horizontal/-direction.y,frame?1.06:.58,3.35);
+  const width=garage?(wide?174:frame?230:224):(wide?654:frame?710:705);
+  const depth=garage?(wide?360:frame?300:355):(wide?1160:frame?1100:1150);
   x=T.MathUtils.clamp(Math.round((p.x+direction.x*reach/horizontal)*100),-width,width);
   z=T.MathUtils.clamp(Math.round((p.z+direction.z*reach/horizontal)*100),-depth,depth);
   const dx=Math.abs(x-p.x*100),dz=Math.abs(z-p.z*100);
-  const box={x:x/100,z:z/100,w:frame ? .25 : .31,d:frame ? .83 : .31};
+  const box={x:x/100,z:z/100,w:wide ? .83:frame ? .25 : .31,d:wide ? .25:frame ? .83 : .31};
   let reason="";
   if(placing>=0){
-   if(direction.y>-.08)reason="Aim at the floor";
-   else if(frame?dx<50&&dz<96:Math.hypot(dx,dz)<54)reason="Step back";
+   if(frame?dx<(wide?96:50)&&dz<(wide?50:96):Math.hypot(dx,dz)<54)reason="Step back";
    else if((garage?z>200:Math.abs(z)>880)&&Math.abs(x)<(garage?85:125))reason="Keep the entrance clear";
    else if(occupied(box))reason="Furniture in the way";
-   else if(!frame&&rackState?.x!=null&&Math.abs(rackState.x-x)<65&&Math.abs(rackState.z!-z)<120)reason="Too close to the rack";
-   else if(slots.some((s,i)=>s.stage&&i!==placing&&(frame?Math.abs(s.x-x)<65&&Math.abs(s.z-z)<120:Math.hypot(s.x-x,s.z-z)<70)))reason="Too close to another pot";
+   else if(!frame&&rackState?.x!=null&&Math.abs(rackState.x-x)<(sideways()?120:65)&&Math.abs(rackState.z!-z)<(sideways()?65:120))reason="Too close to the rack";
+   else if(slots.some((s,i)=>s.stage&&i!==placing&&(frame?Math.abs(s.x-x)<(wide?120:65)&&Math.abs(s.z-z)<(wide?65:120):Math.hypot(s.x-x,s.z-z)<70)))reason="Too close to another pot";
   }
   valid=placing>=0&&!reason;
+  rackPreview.rotation.y=ghost.rotation.y=rotation*Math.PI/2;
   rackPreview.visible=frame;rackPreview.position.set(x/100,0,z/100);
   ghost.visible=placing>=0&&!frame;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
   target=-1;let best=2.15;
@@ -369,10 +373,10 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   }
   const s=slots[target],left=s?Math.max(0,Math.ceil((Date.parse(s.ready)-Date.now()-offset)/1000)):0;
   const care=s?["","Thirsty · Water","Dying · Water now","Clear dead plant"][condition(s,clock)]:"";
-  const label=now<until?notice:animation?"":placing>=0?valid?(frame?"Place here · Drying rack":"Place here · Pot"):reason:rackLabel?rackLabel:care?care:s&&bud>=0?"Pick bud "+(bud+1)+" · "+(s.buds-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
+  const label=now<until?notice:animation?"":placing>=0?(valid?(frame?"Place here · Drying rack":"Place here · Pot"):reason)+" · "+rotation*90+"°":rackLabel?rackLabel:care?care:s&&bud>=0?"Pick bud "+(bud+1)+" · "+(s.buds-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
   const state={label,rack:atRack,rackFree:!!rack&&!!rackState&&rackState.x==null,pickup:atRack?!rackState?.started.length:s?.stage===1,budding:bud>=0&&!atRack,placing:placing>=0,target:(atRack||target>=0)&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
   const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
  }
- return {command,update,intersects,blocked:(x:number,z:number)=>(!!rack?.group.visible&&Math.abs(x-rack.group.position.x)<.49&&Math.abs(z-rack.group.position.z)<.94)||slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
+ return {command,update,intersects,blocked:(x:number,z:number)=>(!!rack?.group.visible&&Math.abs(x-rack.group.position.x)<(sideways()? .94:.49)&&Math.abs(z-rack.group.position.z)<(sideways()? .49:.94))||slots.some(s=>s.stage&&Math.hypot(x-s.x/100,z-s.z/100)<.44),
  dispose(){disposed=true;clearInterval(poll);scene.remove(root);plants.forEach(p=>variants.pose(p,0));variants.dispose();disposeMeshes(root);Object.values(maps).forEach(map=>map.dispose());shadow.material.map?.dispose();shadow.material.dispose();shadow.geometry.dispose();drops.dispose();water.dispose();dirt.dispose();}};
 }

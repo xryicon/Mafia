@@ -70,6 +70,8 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.mouse.wheel(0,100);
   await expect(page.locator(".ri-bar button").nth(1)).toHaveAttribute("aria-pressed","true");
   await expect(page.locator(".wh-use")).toContainText("Place here · Drying rack");
+  await page.keyboard.press("r");
+  await expect(page.locator(".wh-use")).toContainText(id===1?"0°":"180°");
   await page.mouse.click(160,250);
   await expect(page.getByRole("button",{name:/Pick up rack/})).toBeVisible();
   await page.getByRole("button",{name:/Pick up rack/}).click();
@@ -81,6 +83,8 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.mouse.wheel(0,-100);
   const use=page.locator(".wh-use");
   await expect(use).toContainText("Place here");
+  await page.getByRole("button",{name:/Rotate/}).click();
+  await expect(use).toContainText("90°");
   await page.keyboard.press("e");
   await expect(use).toContainText("Add soil");
   expect(await tones()).toBe(silent);
