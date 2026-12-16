@@ -1,5 +1,5 @@
 import * as T from "three";
-import {garageProps,limits,distance,footprint,obstacles,overlap,positions,type Piece,type PlacementControl,type RoomLayout,type Spot,type Rect} from "@/lib/room-layout";
+import {limits,distance,footprint,overlap,positions,type Piece,type PlacementControl,type RoomLayout,type Spot,type Rect} from "@/lib/room-layout";
 
 export function placementPreview(scene:T.Scene,garage:boolean,objects:Record<Piece,T.Group>,control:PlacementControl,garden:(b:Rect)=>boolean){
  const material=new T.MeshBasicMaterial({transparent:true,opacity:.38,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2});
@@ -39,13 +39,12 @@ export function placementPreview(scene:T.Scene,garage:boolean,objects:Record<Pie
   if(snap&&wallZ<=wallX)spot.z=b.z=Math.sign(z)*mz;
   const other=piece==="rack"?"bench":"rack";
   const items=positions(plan,garage);
-  const blocked=[footprint(other,items[other],garage),...obstacles(plan,garage)];
-  const loose=garage?garageProps(plan,[b,blocked[0]]).boxes:[];
+  const blocked=[footprint(other,items[other],garage)];
   const entry=garage?{x:0,z:3.34,w:1.1,d:1.07}:{x:0,z:10,w:2.7,d:2.05};
   const frontX=Math.round(Math.sin(spot.r*Math.PI/2)),frontZ=Math.round(Math.cos(spot.r*Math.PI/2));
   const access={x:b.x+frontX*(b.w+.38),z:b.z+frontZ*(b.d+.38),w:.31,d:.31};
   const reason=pitch>.36?"Aim lower":overlap(b,entry)||(!garage&&overlap(b,{...entry,z:-10}))?"Keep the entrance clear":
-   distance(b,eye.x,eye.z)<.34||loose.some(box=>distance(box,eye.x,eye.z)<.29)?"Step back":
+   distance(b,eye.x,eye.z)<.34?"Step back":
    garden(b)||garden(access)||blocked.some(box=>overlap(box,b))?"Space occupied":
    Math.abs(access.x)+access.w>halfX||Math.abs(access.z)+access.d>halfZ||blocked.some(box=>overlap(box,access))?"Front blocked":"";
   const ghost=previews[piece];

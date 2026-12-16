@@ -1,12 +1,11 @@
 import {placementPreview} from "./placement-preview";
-import {positions,footprint,overlap,distance,garageProps,obstacles,type Piece,type PlacementControl,offsets,type RoomLayout} from "@/lib/room-layout";
+import {positions,footprint,overlap,distance,type Piece,type PlacementControl,type RoomLayout} from "@/lib/room-layout";
 import {pendantRows,pendantColumns} from "./room-masonry";
 import {roomMotion} from "@/lib/room-motion";
 import {EffectComposer} from "three/examples/jsm/postprocessing/EffectComposer.js";
 import {RenderPass} from "three/examples/jsm/postprocessing/RenderPass.js";
 import {UnrealBloomPass} from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {OutputPass} from "three/examples/jsm/postprocessing/OutputPass.js";
-import {fittings} from "./room-fittings";
 import {dampFloor,wetWindows} from "./room-weather";
 import {roomAudio} from "./room-audio";
 import {lightInterior} from "./waterfront";
@@ -17,7 +16,6 @@ import type {Store} from "@/lib/inventory";
 
 export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near:(name:string)=>void,pose:{x:number;z:number;yaw:number;pitch:number},building:Awaited<ReturnType<typeof import('./waterfront').loadInterior>>,progress:(value:number)=>void,live:{current:RoomLayout},control:PlacementControl,controller:{current:PotControls|null},hint:(v:PotHint)=>void,refresh:()=>void){
  let plan=live.current;
- const {side:wall,rack,slide}=offsets(plan,s.building_type==="garage");
  const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
  renderer.localClippingEnabled=true;
@@ -70,11 +68,9 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  entrance.position.set(garage?-1.26:2.1,garage?3:5,garage?1.87:8);
  entrance.target.position.set(0,garage?1.3:2,garage?3.9:11.8);
  scene.add(entrance,entrance.target);
- const ropes=new T.Group();
  if(!garage){
   const key=new T.SpotLight(0xffb764,93,13,.83,.62);
   key.position.set(-2.33,5,-8.5);key.target.position.set(0,2,-11.7);scene.add(key,key.target);
-  ropes.scale.x=wall;ropes.position.x=-wall*slide;ropes.position.z=rack;scene.add(ropes);fittings(ropes,building.objects.rack);
  }
  const composer=reflectionCapable()?new EffectComposer(renderer):null;
  const bloom=composer?new UnrealBloomPass(new T.Vector2(512,288),.085,.14,1.72):null;
@@ -128,8 +124,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  function collision(value:RoomLayout){
   const at=positions(value,garage);
   const bench=footprint("bench",at.bench,garage),rack=footprint("rack",at.rack,garage);
-  const fixed=garage?garageProps(value,[bench,rack]).boxes:obstacles(value,garage);
-  return {bench,rack,all:[bench,rack,...fixed]};
+  return {bench,rack,all:[bench,rack]};
  }
  let boxes=collision(plan);
  const free=(x:number,z:number)=>Math.abs(x)<(garage?2.36:7.2)&&Math.abs(z)<(garage?3.41:11.1)&&boxes.all.every(b=>distance(b,x,z)>.29);

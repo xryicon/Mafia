@@ -1,4 +1,4 @@
-import {centers,positions,garageProps,footprint,offsets,type RoomLayout} from "@/lib/room-layout";
+import {positions,type RoomLayout} from "@/lib/room-layout";
 import {masonry} from "./room-masonry";
 import {harbor} from "./room-harbor";
 import {furnish} from "./workshop-fixtures";
@@ -12,8 +12,8 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
  let loaded=0;
- const models=[name,"dock-props","fixtures","harbor","masonry","doors","wharf-wall",garage?"motor-stores":"bonded-store"];
- const [shell,library,fixtures,port,lights,doors,wall,storage]=await Promise.all(models.map(async id=>{
+ const models=[name,"fixtures","harbor","masonry","doors","wharf-wall",garage?"motor-stores":"bonded-store",name+"-floor"];
+ const [shell,fixtures,port,lights,doors,wall,storage,slab]=await Promise.all(models.map(async id=>{
   const result=await loader.loadAsync("/art/waterfront/"+id+".glb");
   progress(++loaded/models.length*.75);
   return result;
@@ -25,75 +25,29 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   shell.scene.add(door);
  }
  // The cabinet and sill share one oak mesh in the garage GLB.
- const cabinet=new T.Group();
  if(garage){
   const oak=shell.scene.getObjectByName("oak") as T.Mesh;
   const geometry=oak.geometry,vertices=geometry.getAttribute("position");
-  const index=geometry.index,top:number[]=[],sill:number[]=[];
+  const index=geometry.index,sill:number[]=[];
   oak.updateWorldMatrix(true,false);
   const point=new T.Vector3();
   for(let i=0;i<(index?.count??vertices.count);i+=3){
    const a=index?index.getX(i):i;
    point.fromBufferAttribute(vertices,a).applyMatrix4(oak.matrixWorld);
-   (point.y>1.088?top:sill).push(a,index?index.getX(i+1):i+1,index?index.getX(i+2):i+2);
+   if(point.y<=1.088)sill.push(a,index?index.getX(i+1):i+1,index?index.getX(i+2):i+2);
   }
-  const cover=oak.clone();
-  cover.geometry=geometry.clone();cover.geometry.setIndex(top);
-  geometry.setIndex(sill);cabinet.add(cover);
-  for(const name of ["red","red001","steel001","rubber"]){
-   const part=shell.scene.getObjectByName(name);
-   if(part)cabinet.attach(part);
-  }
-  shell.scene.add(cabinet);
+  geometry.setIndex(sill);
+  for(const name of ["red","red001","steel001","rubber"])shell.scene.getObjectByName(name)?.removeFromParent();
+ }else{
+  // The green mesh in the warehouse shell contains the decorative oil drums.
+  shell.scene.getObjectByName("green")?.removeFromParent();
  }
+ shell.scene.add(slab.scene);
  masonry(shell.scene,lights.scene,garage,wall.scene);
 
- const groups={bench:new T.Group(),rack:new T.Group(),props:new T.Group(),fixed:new T.Group()};
  const objects={bench:new T.Group(),rack:new T.Group()};
- const {side,bench,rack,push,slide,turned}=offsets(plan,garage);
- const base=centers(plan,garage);
- const origin=new T.Vector3(turned ? .99 : 0,0,turned?-1.08:0);
- const angle=turned?Math.PI/2:0;
- for(const key of ["bench","rack"] as const){
-  const center=base[key],local=groups[key],rotation=center.r*Math.PI/2;
-  local.position.copy(origin).sub(new T.Vector3(center.x,0,center.z)).applyAxisAngle(new T.Vector3(0,1,0),-rotation);
-  local.rotation.y=angle-rotation;
-  objects[key].add(local);
-  shell.scene.add(objects[key]);
- }
- const props=new T.Group();props.add(groups.props);
- for(const group of [groups.fixed,groups.props]){group.rotation.y=angle;group.position.copy(origin)}
- shell.scene.add(groups.fixed,props);
- furnish(groups,fixtures.scene,store,bench,rack,side,push,slide,turned);
- function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
-  const prop=library.scene.getObjectByName(id)!.clone();
-  prop.position.set(side*x,y,z);prop.rotation.y=side*yaw;prop.scale.setScalar(scale);
-  const onBench=garage?x>2&&z> -1.8:x>0&&z>0;
-  if(onBench)prop.position.x+=side*push;
-  else if(x<0)prop.position.x-=side*slide;
-  if(onBench){
-   const center=garage?-.38:2.9;
-   prop.position.z=center+side*(z-center)+bench;
-  }else if(garage?z< -1.8:x<0)prop.position.z+=rack;
-  if(turned&&(id==="Zephyr"||id==="Roadmaster")){
-   prop.position.set(-z-1.08,y,-x-.99);
-   prop.rotation.y=-yaw-Math.PI/2;
-  }
-  const group=onBench?groups.bench:garage?(id==="Zephyr"||id==="Roadmaster"?groups.props:groups.rack):groups.fixed;
-  group.add(prop);
- }
- if(garage){
-  place("Zephyr",-2.44,1.15,.22,1.19,1.12);
-  place("Roadmaster",-2.32,0,-1.37,1.22,1.04);
-  place("Grease",2.48,1.06,-.81,-1.12);
-  place("Oil",2.45,1.06,-1.07,-.91);
- }else{
-  place("Zephyr",5.44,1.06,1.97,-.91,1.19);
-  place("Porter",-4.19,0,2.52,1.14,1.23);
-  place("Coffee",-4.59,0,3.54,.37,1.28);
-  place("Coffee",-4.21,0,3.93,-1.17,1.06);
-  for(let i=0;i<5;i++)place("Coffee",4.1+.73*(i%3),0,-5.95+Math.floor(i/3)*.74,i*1.41,1.05+i*.042);
- }
+ shell.scene.add(objects.bench,objects.rack);
+ furnish(objects.bench,fixtures.scene,store);
  // Both storage models are authored in metres, centred with +Z facing the aisle.
  objects.rack.add(storage.scene);
  const slots=Array.from({length:garage?12:24},(_,i)=>storage.scene.getObjectByName("Slot_"+String(i+1).padStart(2,"0"))!);
@@ -107,16 +61,6 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   for(const key of ["bench","rack"] as const){
    const {x,z,r}=items[key];
    objects[key].position.set(x,0,z);objects[key].rotation.y=r*Math.PI/2;
-  }
-  if(garage){
-   const result=garageProps(value,[footprint("bench",items.bench,true),footprint("rack",items.rack,true)]);
-   props.scale.x=result.sign*(turned?1:-side);
-   cabinet.scale.x=-result.sign;
-   for(const group of [props,cabinet]){
-    group.rotation.y=result.rear?-Math.PI/2:0;
-    group.position.set(result.rear?-.7:0,0,result.rear?-1:0);
-    group.visible=result.boxes.length>0;
-   }
   }
  }
  arrange(plan);
@@ -172,11 +116,11 @@ export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,p
  const pmrem=new T.PMREMGenerator(renderer),studio=new RoomEnvironment();
  const reflections=pmrem.fromScene(studio,.04);
  scene.environment=reflections.texture;studio.dispose();pmrem.dispose();
- const floor=finish(new T.MeshStandardMaterial({roughness:.72,color:0x66564c}),"concrete",garage?2:5);
- floor.lightMap=map("waterfront/"+(garage?"garage":"warehouse"),true);
- floor.lightMapIntensity=.8;
- const slab=new T.Mesh(new T.PlaneGeometry(garage?6:16,garage?8:24),floor);
- slab.rotation.x=-Math.PI/2;slab.receiveShadow=true;scene.add(slab);
+ const floor=(building.getObjectByName("Concrete") as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>).material;
+ if(floor.map){
+  floor.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  floor.map.wrapS=floor.map.wrapT=T.RepeatWrapping;
+ }
 
  for(const side of garage?[-1]:[-1,1]){
   const moon=new T.SpotLight(0x82bdff,garage?68:415,garage?9:22,.85,.67);

@@ -44,25 +44,6 @@ export function distance(box:Rect,x:number,z:number){
 export function overlap(a:Rect,b:Rect,gap=.04){
  return Math.abs(a.x-b.x)<a.w+b.w+gap&&Math.abs(a.z-b.z)<a.d+b.d+gap;
 }
-export function obstacles(layout:RoomLayout,garage:boolean){
- const {rack,slide,side}=offsets(layout,garage);
- if(garage)return [];
- return [[-4.19-slide,2.52+rack,.57,.53],[-4.4-slide,3.74+rack,.59,.54],[-5-slide,5.26+rack,1.43,.60],[-5.15-slide,-6+rack,1.36,.74],[4.86,-6.42,1.44,1.6]]
- .map(([x,z,w,d])=>({x:x*side,z,w,d}));
-}
-// Loose garage props can rest along either wall, keeping the entrance clear.
-export function garageProps(layout:RoomLayout,items:Rect[]){
- const {side,rack,turned}=offsets(layout,true);
- const sign=turned?1:-side;
- for(const x of [sign,-sign]){
-  const boxes=[{x:x*2.39,z:-1.84+rack,w:.48,d:.7},{x:x*2.46,z:.28,w:.43,d:.67}];
-  if(boxes.every(b=>items.every(a=>!overlap(a,b,0))))return {sign:x,boxes,rear:false};
- }
- const rear=[{x:1.14-rack,z:-3.39,w:.7,d:.48},{x:-.98,z:-3.46,w:.67,d:.43}];
- const fits=rear.every(b=>items.every(a=>!overlap(a,b,0)));
- return {sign:-1,boxes:fits?rear:[],rear:true};
-}
-
 // Inner face of the oak sill plus a small gap for trim and rounding.
 export function limits(piece:Piece,p:Spot,garage:boolean){
  const b=footprint(piece,p,garage);
