@@ -19,6 +19,9 @@ begin
  perform game_private.inventory_sync(s,u);
  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'place-rack',200,100);
  if r?'error' then raise exception 'rack placement %',r;end if;
+ if not public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'move-rack',0,980)?'error' then raise exception 'rack blocked exit';end if;
+ r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'move-rack',550,850);
+ if r?'error' then raise exception 'wide rack placement %',r;end if;
  r:=public.property_garden(bid,0,(r#>>'{rack,token}')::uuid,'move-rack',220,100);
  if (r#>>'{rack,x}')::int is distinct from 220 then raise exception 'rack move';end if;
  for i in 1..6 loop
@@ -28,6 +31,9 @@ begin
   if i=1 then
    if not public.property_garden(bid,2,(r#>>'{slots,1,token}')::uuid,'place',0,100)?'error' then raise exception 'overlap';end if;
    if not public.property_garden(bid,2,(r#>>'{slots,1,token}')::uuid,'place',900,100)?'error' then raise exception 'outside';end if;
+   if not public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'move',0,-950)?'error' then raise exception 'pot blocked exit';end if;
+   r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'move',-600,950);
+   if r?'error' then raise exception 'wide pot placement %',r;end if;
    r:=public.property_garden(bid,1,(r#>>'{slots,0,token}')::uuid,'move',45,105);
    if (public.property_garden(bid)#>>'{slots,0,x}')::int is distinct from 45 then raise exception 'position';end if;
   end if;

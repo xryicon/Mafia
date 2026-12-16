@@ -7,6 +7,11 @@ for(const [id,count] of [[1,6],[2,2]]){
   test.setTimeout(80000);
   await request.post("http://127.0.0.1:54329/__inventory_setup",{headers,data:{storage:true}});
   await page.addInitScript(()=>{
+   const start=OscillatorNode.prototype.start;
+   OscillatorNode.prototype.start=function(time){
+    document.documentElement.dataset.tones=String(Number(document.documentElement.dataset.tones||0)+1);
+    start.call(this,time);
+   };
    for(const key of ["drawElements","drawArrays","drawArraysInstanced","drawElementsInstanced"])Object.defineProperty(WebGL2RenderingContext.prototype,key,{value:()=>{}});
   });
   const buds=id===1?4:8;
@@ -30,7 +35,7 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.setViewportSize(id===1?{width:1200,height:910}:{width:390,height:844});
   await page.route("**/rpc/inventory_state",async route=>{
    const response=await route.fetch(),data=await response.json();
-   for(const [id,name] of [["plant-pot","Plant pot"],["soil","Soil sack"],["blackwater-seed","Blackwater seed"]]){
+   for(const [id,name] of [["drying-rack","Drying rack"],["plant-pot","Plant pot"],["soil","Soil sack"],["blackwater-seed","Blackwater seed"]]){
     data.goods.push({id,name,category:"materials",weight_grams:50});
     data.carried.push({good_id:id,quantity:1});
    }
@@ -48,16 +53,37 @@ for(const [id,count] of [[1,6],[2,2]]){
   await page.getByRole("button",{name:"Room menu"}).click();
   await expect(page.getByRole("button",{name:/^Buy /})).toHaveCount(0);
   await page.getByRole("button",{name:"Room menu"}).click();
-  await page.getByRole("button",{name:/Place drying rack/}).click();
+  await page.keyboard.press("i");
+  const inventory=page.getByRole("dialog",{name:"Inventory",exact:true});
+  for(const [name,index] of [["Plant pot","1"],["Drying rack","2"]]){
+   await inventory.getByRole("button",{name:new RegExp(name)}).click();
+   await page.keyboard.press(index);
+  }
+  await page.keyboard.press("i");
+  const tones=()=>page.evaluate(()=>Number(document.documentElement.dataset.tones||0));
+  const before=await tones();
+  await page.mouse.move(160,250);
+  await page.mouse.wheel(0,-100);
+  await expect(page.locator(".ri-bar button").first()).toHaveAttribute("aria-pressed","true");
   await expect(page.locator(".wh-use")).toContainText("Place here");
-  await page.keyboard.press("e");
+  await expect.poll(tones).toBeGreaterThan(before);
+  await page.mouse.wheel(0,100);
+  await expect(page.locator(".ri-bar button").nth(1)).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".wh-use")).toContainText("Place here · Drying rack");
+  await page.mouse.click(160,250);
+  await expect(page.getByRole("button",{name:/Pick up rack/})).toBeVisible();
   await page.getByRole("button",{name:/Pick up rack/}).click();
   await expect(page.locator(".wh-use")).toContainText("Returned");
-  await inventoryAction("Plant pot","Place pot");
+  await page.getByRole("button",{name:"Room menu"}).click();
+  await page.getByRole("button",{name:"Room sound"}).click();
+  await page.getByRole("button",{name:"Room menu"}).click();
+  const silent=await tones();
+  await page.mouse.wheel(0,-100);
   const use=page.locator(".wh-use");
   await expect(use).toContainText("Place here");
   await page.keyboard.press("e");
   await expect(use).toContainText("Add soil");
+  expect(await tones()).toBe(silent);
   expect(slots[0].z).not.toBe(0);
   await page.keyboard.press("m");
   await expect(use).toContainText("Place here");

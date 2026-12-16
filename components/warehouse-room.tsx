@@ -152,12 +152,15 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
      if(e.button===2)placementAction("Escape");
      return;
     }
-    if(e.button===0&&document.pointerLockElement===e.currentTarget&&(pot.label||pot.placing||pot.target)&&!moving&&!panel&&!menu&&progress===1){e.stopPropagation();pots.current?.command("KeyE");return;}
+    if(pot.placing&&e.pointerType==="mouse"&&!panel&&!menu&&(e.button===0||e.button===2)){
+     e.stopPropagation();e.preventDefault();pots.current?.command(e.button===2?"Escape":"KeyE");return;
+    }
+    if(e.button===0&&document.pointerLockElement===e.currentTarget&&(pot.label||pot.target)&&!moving&&!panel&&!menu&&progress===1){e.stopPropagation();pots.current?.command("KeyE");return;}
     if(e.button===0&&document.pointerLockElement===e.currentTarget&&near&&!moving&&!panel&&!menu&&progress===1){
      e.stopPropagation();useObject(near);
     }
    }} onPointerDown={e=>{e.currentTarget.focus();setMenu(false);}} ref={ref} aria-label={(garage?"Garage":"Warehouse")+" interior. Click to capture the mouse or drag on touchscreens to look. Press E or tap the nearby action. Use WASD or arrow keys to walk, Shift to run, Space to jump, Ctrl or C to crouch."}/>
-  <button className="wh-toggle" hidden={locked||!!moving} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();keys.current.clear();setMenu(!menu);}}>
+  <button className="wh-toggle" hidden={locked||!!moving} aria-label="Room menu" aria-expanded={menu} aria-controls="wh-actions wh-links" onClick={()=>{if(menu)ref.current?.focus();if(pot.placing)pots.current?.command("Escape");keys.current.clear();setMenu(!menu);}}>
    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
   </button>
   <div id="wh-actions" data-open={menu}>
@@ -211,7 +214,7 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   </footer>
   {moving&&<RoomEditor storage={moving==="rack"} status={status} act={placementAction}/>}
  </main>
- <RoomInventory useSupply={id=>{closePanel();pots.current?.command(id)}} data={bag} stale={stale} open={panel==="Inventory"} hidden={pot.placing||!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
+ <RoomInventory useSupply={id=>{if(panel==="Inventory")closePanel();pots.current?.command(id)}} data={bag} stale={stale} open={panel==="Inventory"} hidden={!!moving||menu||progress<1||failed||!!panel&&panel!=="Inventory"} show={()=>{if(pot.placing)pots.current?.command("Escape");useObject("Inventory");void refreshBag()}} close={closePanel} resumeLook={resumeLook}/>
  {panel&&panel!=="Inventory"&&<RoomPanel code={store.code} garage={garage} building={store.id} name={panel} onUsage={setUsed} close={closePanel}/>}</>;
 }
 

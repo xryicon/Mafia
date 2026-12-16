@@ -95,7 +95,7 @@ main.wh-room button.wh-grab{bottom:max(10%,84px)}
 .wh-stock[data-over=true] .wh-empty{visibility:hidden}
 @media(max-width:940px){
  .ri-dock{filter:none}
- .ri-dock .ri-held{position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;bottom:auto;transform:none;max-width:calc(100vw - 90px);box-shadow:0 3px 12px #0007}
+ .ri-dock .ri-held{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);max-width:88vw;box-shadow:0 3px 12px #0007}
 }
 @media(pointer:coarse){.ri-dock .ri-held kbd{display:none}}
 .ri-info{flex-wrap:wrap}

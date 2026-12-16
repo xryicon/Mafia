@@ -130,6 +130,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    sizePlant(plants[i],s.height,s.spread);
   });
  }
+ function cue(detail:string){window.dispatchEvent(new CustomEvent("blackwater:cue",{detail}));}
  function tell(msg:string){notice=msg;until=performance.now()+2600;}
  async function request(action="read",i=-1){
   if(busy||disposed)return;
@@ -138,11 +139,12 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    const {data,error}=await createClient().rpc("property_garden",{p_building:id,p_action:action,p_slot:i+1,p_token:i<0?rackState?.token??null:slots[i]?.token??null,p_x:x,p_z:z,p_bud:action==='harvest'?bud:null});
    if(disposed)return;
    if(error||data?.error||!data?.slots){if(action!=="read"){placing=-1;setTimeout(()=>void request(),100);}
+    if(action!=="read")cue("blocked");
     if(action!=="read")tell(data?.error||"Could not save. Check the pot again.");return;}
    rackState=data.rack;slots=data.slots;offset=Date.parse(data.now)-Date.now();sync();
    if(action!=="read"){
     placing=-1;active=i;start=performance.now();animation=i<0||action==="take-pot"?"":action;
-    refresh();
+    cue(action);refresh();
     if(action==="take-rack"||action==="take-pot")tell("Returned to inventory");
     window.dispatchEvent(new Event("blackwater:game"));
     if(action==="pack")tell("Packed 8 sealed packets");
@@ -182,7 +184,12 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  }).catch(()=>tell("Pot artwork unavailable"));
  function command(key:string){
   until=0;
-  if(key==="Escape"){placing=-1;return;}
+  if(key==="Escape"){if(placing>=0)cue("cancel");placing=-1;return;}
+  if(key.startsWith("hold:")){
+   placing=-1;
+   key=key.slice(5);
+   if(key!=="plant-pot"&&key!=="drying-rack")return;
+  }
   if(busy||animation){tell("Wait for the current action to finish");return;}
   if(!model||!slots.length){tell("Pots unavailable");void request();return;}
   if(placing>=0&&key!=="KeyE")return;
@@ -191,12 +198,12 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    else if(target>=0&&slots[target].stage===1)void request("take-pot",target);
    return;
   }
+  if(key==="drying-rack")key="KeyR";
   if(key==="KeyR"||key==="KeyM"&&atRack){
    if(key==="KeyR"&&rackState?.x!=null){tell("Aim at your rack and press M to move it");return;}
-   placing=slots.length;valid=false;aim();return;
+   placing=slots.length;valid=false;aim();cue("preview");return;
   }
   if(key==="plant-pot")key="KeyP";
-  if(key==="drying-rack")key="KeyR";
   if(key==="soil"||key==="blackwater-seed"){
    const fill=key==="soil";
    if(target<0||atRack||slots[target].stage!==(fill?1:2)){
@@ -208,15 +215,16 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   if(key==="KeyB"&&target>=0&&bud>=0){
    for(let k=1;k<=slots[target].buds;k++){
     const next=(bud+k)%slots[target].buds;
-    if(!(slots[target].picked&(1<<next))){manual=bud=next;break;}
+    if(!(slots[target].picked&(1<<next))){manual=bud=next;cue("slot");break;}
    }
    return;
   }
   if(key==="KeyP"||key==="KeyM"){
-   if(placing>=0){placing=-1;return;}
    placing=key==="KeyM"?target:slots.findIndex(s=>!s.stage);
-   if(placing>=0){valid=false;aim();}else tell("No empty pots");
+   if(placing>=0){valid=false;aim();cue("preview");}else tell("All pot spaces are in use");
   }else if(key==="KeyE"){
+   if(placing>=0&&!valid)update(performance.now());
+   if(placing>=0&&!valid){cue("blocked");return;}
    if(placing===slots.length){if(valid)void request(rackState?.x!=null?"move-rack":"place-rack");}
    else if(placing>=0){if(valid)void request(slots[placing].stage?"move":"place",placing);}
    else if(atRack&&rackState){
@@ -234,22 +242,28 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
  function update(now:number){
   const p=eye.position;
   eye.getWorldDirection(direction);
-  const reach=T.MathUtils.clamp(p.y/Math.max(.1,-direction.y),.85,3.8);
-  x=Math.round((p.x+direction.x*reach)*100);z=Math.round((p.z+direction.z*reach)*100);
-  const distance=Math.hypot(x-p.x*100,z-p.z*100);
   const frame=placing>=0&&placing===slots.length;
-  const clear=placing>=0&&direction.y<-.3&&distance>=65&&distance<=175&&
-   !occupied({x:x/100,z:z/100,w:frame ? .25 : .31,d:frame ? .83 : .31});
-  valid=clear&&(frame?
-   (garage?x>=-180&&x<=90&&z>=-145&&z<=170:Math.abs(x)<=295&&Math.abs(z)<=790)&&
-    slots.every(s=>!s.stage||Math.abs(s.x-x)>=80||Math.abs(s.z-z)>=125)&&
-    (Math.abs(x-p.x*100)>=49||Math.abs(z-p.z*100)>=94):
-   (rackState?.x==null||Math.abs(rackState.x-x)>=80||Math.abs(rackState.z!-z)>=125)&&
-   (garage?x>=-145&&x<=90&&z>=-165&&z<=215:Math.abs(x)<=295&&Math.abs(z)<=850)&&
-   slots.every((s,i)=>!s.stage||i===placing||Math.hypot(s.x-x,s.z-z)>=90));
+  const horizontal=Math.hypot(direction.x,direction.z)||1;
+  const reach=T.MathUtils.clamp(p.y*horizontal/Math.max(.05,-direction.y),frame?1.06:.58,3.35);
+  const width=garage?(frame?230:224):(frame?710:705);
+  const depth=garage?(frame?300:355):(frame?1100:1150);
+  x=T.MathUtils.clamp(Math.round((p.x+direction.x*reach/horizontal)*100),-width,width);
+  z=T.MathUtils.clamp(Math.round((p.z+direction.z*reach/horizontal)*100),-depth,depth);
+  const dx=Math.abs(x-p.x*100),dz=Math.abs(z-p.z*100);
+  const box={x:x/100,z:z/100,w:frame ? .25 : .31,d:frame ? .83 : .31};
+  let reason="";
+  if(placing>=0){
+   if(direction.y>-.08)reason="Aim at the floor";
+   else if(frame?dx<50&&dz<96:Math.hypot(dx,dz)<54)reason="Step back";
+   else if((garage?z>200:Math.abs(z)>880)&&Math.abs(x)<(garage?85:125))reason="Keep the entrance clear";
+   else if(occupied(box))reason="Furniture in the way";
+   else if(!frame&&rackState?.x!=null&&Math.abs(rackState.x-x)<65&&Math.abs(rackState.z!-z)<120)reason="Too close to the rack";
+   else if(slots.some((s,i)=>s.stage&&i!==placing&&(frame?Math.abs(s.x-x)<65&&Math.abs(s.z-z)<120:Math.hypot(s.x-x,s.z-z)<70)))reason="Too close to another pot";
+  }
+  valid=placing>=0&&!reason;
   rackPreview.visible=frame;rackPreview.position.set(x/100,0,z/100);
   ghost.visible=placing>=0&&!frame;ghost.position.set(x/100,0,z/100);green.color.set(valid?0x9fe0bb:0xff6253);
-  target=-1;let best=1.95;
+  target=-1;let best=2.15;
   const clock=Date.now()+offset;
   pots.forEach((o,i)=>{
    if(!o.visible)return;
@@ -290,7 +304,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
    rack.update(times,clock,reduced);
    delta.copy(rack.group.position).sub(p);delta.y=0;
    const dist=delta.length();
-   if(placing<0&&dist<1.92&&delta.normalize().dot(direction)>.65&&(target<0||dist<best)){
+   if(placing<0&&dist<2.15&&delta.normalize().dot(direction)/horizontal>.65&&(target<0||dist<best)){
     atRack=true;target=-1;
     const wait=Math.ceil((Date.parse(times[0])+300000-clock)/1000);
     rackLabel=wait<=0?"Bag dried bud":(times.length===8?"Rack full":"Hang bud")+" · "+times.length+"/8"+(wait>0?" · "+duration(wait):"");
@@ -355,7 +369,7 @@ export function roomPots(scene:T.Scene,eye:T.PerspectiveCamera,garage:boolean,id
   }
   const s=slots[target],left=s?Math.max(0,Math.ceil((Date.parse(s.ready)-Date.now()-offset)/1000)):0;
   const care=s?["","Thirsty · Water","Dying · Water now","Clear dead plant"][condition(s,clock)]:"";
-  const label=now<until?notice:animation?"":placing>=0?valid?"Place here":"Choose clear floor":rackLabel?rackLabel:care?care:s&&bud>=0?"Pick bud "+(bud+1)+" · "+(s.buds-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
+  const label=now<until?notice:animation?"":placing>=0?valid?(frame?"Place here · Drying rack":"Place here · Pot"):reason:rackLabel?rackLabel:care?care:s&&bud>=0?"Pick bud "+(bud+1)+" · "+(s.buds-s.picked.toString(2).replaceAll("0","").length)+" left":s?labels[s.stage]+(left?" · "+duration(left):""):"";
   const state={label,rack:atRack,rackFree:!!rack&&!!rackState&&rackState.x==null,pickup:atRack?!rackState?.started.length:s?.stage===1,budding:bud>=0&&!atRack,placing:placing>=0,target:(atRack||target>=0)&&placing<0,free:!!model&&slots.some(s=>!s.stage)};
   const str=JSON.stringify(state);if(str!==last){last=str;hint(state);}
  }

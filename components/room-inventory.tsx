@@ -30,6 +30,8 @@ const empty=()=>Array<string>(6).fill("");
 export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resumeLook}:{useSupply:(id:string)=>void;data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;resumeLook:()=>void;stale:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
  const [slots,setSlots]=useState(empty),[selected,select]=useState(""),[query,search]=useState(""),[error,setError]=useState(false);
+ const wheelDelta=useRef(0);
+ const indexRef=useRef(-1);
  const [active,activate]=useState(-1);
  const [sort,order]=useState("name");
  const {drag,dragProps,ghost,over,stop,surface}=useIconDrag<string>(assign);
@@ -66,7 +68,7 @@ export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resum
   const next=slots.slice(),from=next.indexOf(id);
   if(from!==-1)next[from]=next[index];
   next[index]=id;
-  save(next);select(id);activate(index);
+  save(next);select(id);indexRef.current=index;activate(index);
  }
  function choose(index:number,mouse=matchMedia("(pointer:fine)").matches){
   const entry=lookup(slots[index]);
@@ -76,7 +78,9 @@ export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resum
    else if(slots[index])save(slots.map((v,i)=>i===index?"":v));
    return;
   }
-  activate(index);
+  indexRef.current=index;activate(index);
+  window.dispatchEvent(new CustomEvent("blackwater:cue",{detail:"slot"}));
+  useSupply("hold:"+(entry?.good??""));
   if(mouse)resumeLook();
  }
  useEffect(()=>{
@@ -94,8 +98,21 @@ export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resum
    if(e.code==="KeyI"){e.preventDefault();if(open)close();else inspect()}
    if(/^(Digit|Numpad)[1-6]$/.test(e.code)){e.preventDefault();choose(Number(e.code.slice(-1))-1)}
   }
+  function wheel(e:WheelEvent){
+   if(open||hidden||drag||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||!e.deltaY||document.querySelector("dialog[open]"))return;
+   if(!document.pointerLockElement&&!(e.target instanceof Element&&e.target.closest(".wh-room,.ri-dock")))return;
+   e.preventDefault();
+   const step=Math.sign(e.deltaY);
+   if(Math.sign(wheelDelta.current)!==step)wheelDelta.current=0;
+   wheelDelta.current+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?100:1);
+   if(Math.abs(wheelDelta.current)<32)return;
+   wheelDelta.current=0;
+   const index=indexRef.current;
+   choose(index<0?(step>0?0:slots.length-1):(index+step+slots.length)%slots.length,false);
+  }
+  window.addEventListener("wheel",wheel,{passive:false});
   window.addEventListener("keydown",press);
-  return ()=>window.removeEventListener("keydown",press);
+  return ()=>{window.removeEventListener("keydown",press);window.removeEventListener("wheel",wheel);};
  });
  function icon(i:Item,size:number){
   return <CommodityArtwork goodId={i.good} size={size}/>;
