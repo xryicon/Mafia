@@ -27,19 +27,34 @@ export function masonry(shell:T.Group,library:T.Group,garage:boolean,wallModel:T
  }
  function wall(length:number,bottom:number,top:number,offset:number,yaw:number,doorHeight=0){
   const sine=Math.sin(yaw),cosine=Math.cos(yaw);
-  // Wharf-Wall is centered horizontally with its base at y=0.
+  // Anchor every course to floor height. Cut the 4 x 3 m panels at
+  // openings instead of squeezing a whole panel into each remaining strip.
+  const half=length/2;
   function section(left:number,right:number,low:number,high:number){
-   const columns=Math.max(1,Math.round((right-left)/4));
-   const rows=Math.max(1,Math.round((high-low)/3));
-   const w=(right-left)/columns,h=(high-low)/rows;
-   for(let col=0;col<columns;col++)for(let row=0;row<rows;row++){
-    const u=left+(col+.5)*w,d=.005-offset;
-    for(const id of ["Fired_clay","Recessed_lime"]){
-     place(id,cosine*u+sine*d,low+row*h,-sine*u+cosine*d,yaw,w/4,h/3,.55);
+   const first=Math.floor((left+half)/4),end=Math.ceil((right+half)/4);
+   const base=Math.floor(low/3),limit=Math.ceil(high/3);
+   const along=new T.Vector3(cosine,0,-sine);
+   const cuts:T.Plane[]=[];
+   if(first*4-half<left)cuts.push(new T.Plane(along,-left));
+   if(end*4-half>right)cuts.push(new T.Plane(along.clone().negate(),right));
+   if(base*3<low)cuts.push(new T.Plane(new T.Vector3(0,1,0),-low));
+   if(limit*3>high)cuts.push(new T.Plane(new T.Vector3(0,-1,0),high));
+   for(const id of ["Fired_clay","Recessed_lime"]){
+    const source=sources.get(id)![0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
+    const material=source.material.clone();
+    material.clippingPlanes=cuts;
+    material.clipShadows=true;
+    const panels=new T.InstancedMesh(source.geometry,material,(end-first)*(limit-base));
+    panels.name=id;
+    const transform=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(1,1,.55));
+    let index=0;
+    for(let col=first;col<end;col++)for(let row=base;row<limit;row++){
+     const u=col*4+2-half,d=.005-offset;
+     panels.setMatrixAt(index++,transform.setPosition(cosine*u+sine*d,row*3,-sine*u+cosine*d));
     }
+    shell.add(panels);
    }
   }
-  const half=length/2;
   if(doorHeight){
    const opening=garage?2.08:2.91;
    section(-half,-opening,bottom,doorHeight);

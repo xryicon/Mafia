@@ -20,6 +20,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
  const {side:wall,rack,slide}=offsets(plan,s.building_type==="garage");
  const garage=s.building_type==="garage";
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
+ renderer.localClippingEnabled=true;
  const gl=renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
  const software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
  const mobile=matchMedia("(pointer:coarse)").matches;
