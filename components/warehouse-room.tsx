@@ -34,12 +34,14 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
  const control=useRef<PlacementControl>({target:null,rotation:0,status:setStatus});
  const [moving,setMoving]=useState("");
  useEffect(()=>{live.current=readLayout(layoutKey);setPlan(live.current)},[layoutKey]);
+ const stock=useRef<((used:number,capacity:number)=>void)|null>(null);
  const [used,setUsed]=useState(store.used);
  useEffect(()=>setUsed(store.used),[store.id,store.used]);
  const [menu,setMenu]=useState(false);
  const garage=store.building_type==="garage";
  const ref=useRef<HTMLCanvasElement>(null);
  const [progress,setProgress]=useState(0);
+ useEffect(()=>{if(progress===1)stock.current?.(used,store.capacity)},[used,store.capacity,progress]);
  const [failed,setFailed]=useState(false);
  const pots=useRef<PotControls|null>(null);
  const [pot,setPot]=useState<PotHint>({label:"",placing:false,target:false,free:false});
@@ -130,9 +132,10 @@ export function WarehouseRoom({store,initial}:{store:Store;initial:InventoryStat
   import("./warehouse-scene").then(async ({startRoom,loadInterior})=>{
    const building=await loadInterior(store,report,live.current);
    if(disposed||!ref.current)return;
+   stock.current=building.setStock;
    stop=startRoom(ref.current,store,input,setNear,pose.current,building,report,live,control.current,pots,setPot,refreshBag);
   }).catch(()=>{if(!disposed)setFailed(true);});
-  return ()=>{disposed=true;stop?.();input.clear();};
+  return ()=>{disposed=true;stock.current=null;stop?.();input.clear();};
  },[store.id,store.building_type,store.station_space,plan]);
  useEffect(()=>{
   const check=()=>{

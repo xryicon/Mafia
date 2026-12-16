@@ -16,6 +16,7 @@ export function placementPreview(scene:T.Scene,garage:boolean,objects:Record<Pie
  const halfX=garage?3:8,halfZ=garage?4:12;
  let message="";
  function update(piece:Piece|undefined,plan:RoomLayout,eye:T.Vector3,yaw:number,pitch:number){
+  const startingRack=piece==="rack"&&!previews.rack.visible;
   previews.bench.visible=piece==="bench";previews.rack.visible=piece==="rack";
   outline.visible=!!piece;
   if(!piece){control.target=null;message="";return}
@@ -48,6 +49,14 @@ export function placementPreview(scene:T.Scene,garage:boolean,objects:Record<Pie
    garden(b)||garden(access)||blocked.some(box=>overlap(box,b))?"Space occupied":
    Math.abs(access.x)+access.w>halfX||Math.abs(access.z)+access.d>halfZ||blocked.some(box=>overlap(box,access))?"Front blocked":"";
   const ghost=previews[piece];
+  if(startingRack){
+   objects.rack.traverse(node=>{
+    if(node.name.startsWith("Slot_")){
+     const slot=ghost.getObjectByName(node.name);
+     if(slot)slot.visible=node.visible;
+    }
+   });
+  }
   ghost.position.set(b.x,.012,b.z);ghost.rotation.y=spot.r*Math.PI/2;
   outline.position.set(b.x,.035,b.z);outline.scale.set(b.w,1,b.d);
   material.color.setHex(reason?0xff4147:0x47ffae);line.color.copy(material.color);

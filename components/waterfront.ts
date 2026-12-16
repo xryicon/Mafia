@@ -12,8 +12,8 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
  let loaded=0;
- const models=[name,"dock-props","fixtures","harbor","masonry","doors","wharf-wall"];
- const [shell,library,fixtures,port,lights,doors,wall]=await Promise.all(models.map(async id=>{
+ const models=[name,"dock-props","fixtures","harbor","masonry","doors","wharf-wall",garage?"motor-stores":"bonded-store"];
+ const [shell,library,fixtures,port,lights,doors,wall,storage]=await Promise.all(models.map(async id=>{
   const result=await loader.loadAsync("/art/waterfront/"+id+".glb");
   progress(++loaded/models.length*.75);
   return result;
@@ -64,7 +64,7 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  const props=new T.Group();props.add(groups.props);
  for(const group of [groups.fixed,groups.props]){group.rotation.y=angle;group.position.copy(origin)}
  shell.scene.add(groups.fixed,props);
- const occupied=furnish(groups,fixtures.scene,store,bench,rack,side,push,slide,turned);
+ furnish(groups,fixtures.scene,store,bench,rack,side,push,slide,turned);
  function place(id:string,x:number,y:number,z:number,yaw:number,scale=1){
   const prop=library.scene.getObjectByName(id)!.clone();
   prop.position.set(side*x,y,z);prop.rotation.y=side*yaw;prop.scale.setScalar(scale);
@@ -85,12 +85,6 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  if(garage){
   place("Zephyr",-2.44,1.15,.22,1.19,1.12);
   place("Roadmaster",-2.32,0,-1.37,1.22,1.04);
-  for(const [slot,count] of [[2,3],[3,2],[4,2],[7,4],[9,1]]){
-   if(slot<occupied)continue;
-   for(let j=0;j<count;j++){
-    place((slot+j)%3===0?"Grease":"Oil",-1.8+1.2*(slot%4)+(j-(count-1)/2)*.266,.214+.86*Math.floor(slot/4),-3.18-.08*Math.sin(slot+j),.39*Math.sin(7*slot+j),1.08);
-   }
-  }
   place("Grease",2.48,1.06,-.81,-1.12);
   place("Oil",2.45,1.06,-1.07,-.91);
  }else{
@@ -100,6 +94,14 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   place("Coffee",-4.21,0,3.93,-1.17,1.06);
   for(let i=0;i<5;i++)place("Coffee",4.1+.73*(i%3),0,-5.95+Math.floor(i/3)*.74,i*1.41,1.05+i*.042);
  }
+ // Both storage models are authored in metres, centred with +Z facing the aisle.
+ objects.rack.add(storage.scene);
+ const slots=Array.from({length:garage?12:24},(_,i)=>storage.scene.getObjectByName("Slot_"+String(i+1).padStart(2,"0"))!);
+ function setStock(used:number,capacity:number){
+  const count=capacity>0?Math.ceil(used*slots.length/capacity):0;
+  slots.forEach((slot,i)=>{slot.visible=i<count;});
+ }
+ setStock(store.used,store.capacity);
  function arrange(value:RoomLayout){
   const items=positions(value,garage);
   for(const key of ["bench","rack"] as const){
@@ -118,7 +120,7 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   }
  }
  arrange(plan);
- return {building:shell.scene,port:port.scene,arrange,objects};
+ return {building:shell.scene,port:port.scene,arrange,objects,setStock};
 }
 
 export function lightInterior(scene:T.Scene,renderer:T.WebGLRenderer,{building,port}:{building:T.Group;port:T.Group},garage:boolean,plan:RoomLayout,refresh:()=>void,progress:(value:number)=>void){
