@@ -172,7 +172,7 @@ export function startRoom(canvas:HTMLCanvasElement,s:Store,keys:Set<string>,near
   const next=byExit?"Exit":table<benchRange&&(shelf>=storageRange||table<shelf)?craft:shelf<storageRange?"Storage":"";
   if(next!==label){label=next;near(next);}
   air.position.y=Math.sin(now*.00032)*.18;air.position.x=Math.cos(now*.00024)*.23;
-  garden.update(now);
+  garden.update(now);audio.lamp(garden.lampVolume());
   weather.update(now);
   if(composer)composer.render(dt);else renderer.render(scene,eye);
   if(!opened){opened=true;progress(1);}

@@ -25,7 +25,7 @@ function Satchel(){
 }
 
 type Item={key:string;name:string;detail:string;good:string;count:number;weight:number};
-const supplyActions:Record<string,string>={"plant-pot":"Place pot","drying-rack":"Place drying rack",soil:"Add soil","blackwater-seed":"Plant seed"};
+const supplyActions:Record<string,string>={"palermo-lamp":"Hang lamp","plant-pot":"Place pot","drying-rack":"Place drying rack",soil:"Add soil","blackwater-seed":"Plant seed"};
 const empty=()=>Array<string>(6).fill("");
 export function RoomInventory({useSupply,data,open,hidden,show,close,stale,resumeLook}:{useSupply:(id:string)=>void;data:InventoryState;open:boolean;hidden:boolean;show:()=>void;close:()=>void;resumeLook:()=>void;stale:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
