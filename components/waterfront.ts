@@ -12,8 +12,8 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
  const name=garage?"garage":"warehouse";
  const loader=new GLTFLoader();
  let loaded=0;
- const models=[name,"dock-props","fixtures","harbor","masonry","doors"];
- const [shell,library,fixtures,port,lights,doors]=await Promise.all(models.map(async id=>{
+ const models=[name,"dock-props","fixtures","harbor","masonry","doors","wharf-wall"];
+ const [shell,library,fixtures,port,lights,doors,wall]=await Promise.all(models.map(async id=>{
   const result=await loader.loadAsync("/art/waterfront/"+id+".glb");
   progress(++loaded/models.length*.75);
   return result;
@@ -46,7 +46,7 @@ export async function loadInterior(store:Store,progress:(value:number)=>void,pla
   }
   shell.scene.add(cabinet);
  }
- masonry(shell.scene,lights.scene,garage);
+ masonry(shell.scene,lights.scene,garage,wall.scene);
 
  const groups={bench:new T.Group(),rack:new T.Group(),props:new T.Group(),fixed:new T.Group()};
  const objects={bench:new T.Group(),rack:new T.Group()};
